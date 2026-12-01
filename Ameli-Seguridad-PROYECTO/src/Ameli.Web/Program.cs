@@ -97,6 +97,7 @@ app.MapAccountEndpoints();
 app.MapManagementEndpoints();
 app.MapCatalogEndpoints();
 app.MapRecommendationEndpoints();
+app.MapAnalyticsEndpoints();
 app.MapCustomerEndpoints();
 app.MapAssistantEndpoints();
 app.MapRazorComponents<App>();

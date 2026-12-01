@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const show = (text, ok = false) => { feedback.replaceChildren(el("span", text)); feedback.className = "feedback " + (ok ? "success" : "error"); feedback.focus(); };
   const clearMessage = () => feedback.className = "feedback oculto";
   const persistHidden = () => sessionStorage.setItem(sessionHideKey, JSON.stringify([...hidden]));
+  let loadVersion = 0;
   async function call(path, method = "GET", body) {
     const headers = { Accept: "application/json" };
     if (method !== "GET") headers["X-CSRF-TOKEN"] = csrf;
@@ -88,7 +89,7 @@ document.addEventListener("DOMContentLoaded", () => {
       target.append(retry);
     }
   }
-  function card(item, petId) {
+  function card(item, petId, alternative = false) {
     const wrap = el("div", null, "recomendacion-item");
     const article = el("article", null, "tarjeta-producto");
     const image = el("div", null, "imagen-producto"); image.append(el("span", item.icon || "🎀"));
@@ -102,7 +103,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const why = el("button", "Por qué se recomienda", "boton claro"); why.type = "button";
     const useful = el("button", "Útil", "boton secundario"); useful.type = "button";
     const skip = el("button", "No me interesa", "boton claro"); skip.type = "button";
-    actions.append(product, why, useful, skip); content.append(actions);
+    actions.append(product);
+    if (!alternative) actions.append(why, useful, skip);
+    else content.append(el("strong", "Alternativa no personalizada por IA"));
+    content.append(actions);
     if (item.canAddToCart && item.isAvailable && item.stockQuantity > 0 && item.suggestedSize) {
       content.append(window.ameliShop.createCartForm({ id: item.productId, name: item.name,
         stockQuantity: item.stockQuantity, sizes: [{ name: item.suggestedSize }] }, { petId, size: item.suggestedSize }));
@@ -139,16 +143,25 @@ document.addEventListener("DOMContentLoaded", () => {
     return wrap;
   }
   async function load(announce = false) {
+    const version = ++loadVersion;
     clearMessage();
-    if (!pet.value) { empty("Selecciona una mascota", "Primero elige una mascota activa para generar sugerencias.", "/perfil/mascotas", "Mis mascotas"); return; }
+    if (!pet.value) { refresh.disabled = false; empty("Selecciona una mascota", "Primero elige una mascota activa para generar sugerencias.", "/perfil/mascotas", "Mis mascotas"); return; }
     const selectedPetId = pet.value;
     refresh.disabled = true;
     try {
       const data = await call("/account/recommendations/list?petId=" + encodeURIComponent(selectedPetId));
-      if (pet.value !== selectedPetId) return;
+      if (pet.value !== selectedPetId || version !== loadVersion) return;
       if (data.status === "incomplete_pet") { renderIncomplete(data); if (announce) show(data.message); return; }
       if (data.status === "fallback") {
-        empty("Cálculo temporalmente no disponible", data.message, data.actionUrl, data.actionLabel, data.alternatives);
+        refresh.textContent = "Reintentar";
+        empty("Alternativas no personalizadas por IA", data.message);
+        const retry = el("button", "Reintentar", "boton secundario"); retry.type = "button";
+        retry.addEventListener("click", () => void load(true)); results.firstChild.append(retry);
+        const seen = new Set();
+        (data.alternatives || []).forEach(item => {
+          if (seen.has(item.productId)) return; seen.add(item.productId);
+          results.append(card({ ...item, isAvailable: true, reason: "Compatible con las medidas, especie, alergias y stock registrados." }, selectedPetId, true));
+        });
         if (announce) show(data.message);
         return;
       }
@@ -158,13 +171,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
       }
       results.replaceChildren();
-      data.items.filter(item => !hidden.has(item.productId)).forEach(item => results.append(card(item, selectedPetId)));
+      refresh.textContent = "↻ Recalcular";
+      const seen = new Set();
+      data.items.filter(item => !hidden.has(item.productId) && !seen.has(item.productId) && seen.add(item.productId)).forEach(item => results.append(card(item, selectedPetId)));
       if (announce) show("Recomendaciones actualizadas.", true);
     } catch (error) {
+      if (version !== loadVersion) return;
       empty("No disponible", error.message || "No se pudieron cargar las recomendaciones.", "/perfil/mascotas", "Ver perfil");
       show(error.message || "No se pudieron cargar las recomendaciones.");
     } finally {
-      refresh.disabled = false;
+      if (version === loadVersion) refresh.disabled = false;
     }
   }
   async function loadPets() {

@@ -48,6 +48,7 @@ public sealed class CustomerOrder
     public decimal Discount { get; set; }
     public decimal Tax { get; set; }
     public string PaymentMode { get; set; } = "";
+    public string Channel { get; set; } = SalesChannels.Web;
     public string PaymentReference { get; set; } = "";
     public string DeliverySnapshot { get; set; } = "";
     public string PaymentStatus { get; set; } = "Pendiente de verificación";
@@ -67,6 +68,13 @@ public sealed class CustomerOrder
 }
 public sealed class CustomerOrderItem
 {
+    public bool DimensionsCapturedAtSale { get; set; } = true;
+    public Guid? CategoryId { get; set; }
+    public string CategoryName { get; set; } = "";
+    public string Species { get; set; } = "";
+    public string Material { get; set; } = "";
+    public string ColorsJson { get; set; } = "[]";
+    public string Style { get; set; } = "";
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid OrderId { get; set; }
     public Guid ProductId { get; set; }

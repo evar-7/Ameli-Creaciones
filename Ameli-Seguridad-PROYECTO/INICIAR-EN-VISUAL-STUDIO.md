@@ -1,5 +1,7 @@
 # Abrir y ejecutar desde Visual Studio
 
+La actualización IAR-005 / ABI incluye **Ventas y análisis** en el menú administrador y mejoras de **Recomendados** para clientes. Después de iniciar los dos proyectos, consulta [IAR-005_ABI-001-006.md](IAR-005_ABI-001-006.md). El arranque de desarrollo aplica la migración nueva cuando la inicialización automática está habilitada. El proveedor externo de IA requiere configurar tu servicio; el modo local sigue disponible por defecto.
+
 Esta versión se configura con las ventanas de Visual Studio. No necesitas PowerShell, CMD ni ejecutar archivos `.ps1`.
 
 ## 1. Abrir la solución

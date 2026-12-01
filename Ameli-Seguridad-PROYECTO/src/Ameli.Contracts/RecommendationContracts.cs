@@ -12,6 +12,7 @@ public static class RecommendationConfidence
 public sealed class RecommendationQuery
 {
     [Required] public Guid? PetId { get; set; }
+    [AllowedValues(SalesChannels.Web, SalesChannels.Android)] public string Channel { get; set; } = SalesChannels.Web;
 }
 
 public sealed record RecommendationMissingField(string Field, string Label);

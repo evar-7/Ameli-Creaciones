@@ -32,7 +32,11 @@ public static class AssistantEndpoints
         clients.MapPut("/cart/{id:guid}", (Guid id, UpdateCartRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<CartView>(HttpMethod.Put, $"assistant/cart/{id}", request, ct));
         clients.MapDelete("/cart/{id:guid}", async (Guid id, SecurityApiClient api, CancellationToken ct) =>
         { await api.SendAsync<object>(HttpMethod.Delete, $"assistant/cart/{id}", ct: ct); return Results.NoContent(); });
-        clients.MapPost("/checkout", (CheckoutRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<OrderView>(HttpMethod.Post, "assistant/checkout", request, ct));
+        clients.MapPost("/checkout", (CheckoutRequest request, SecurityApiClient api, CancellationToken ct) =>
+        {
+            request.Channel = SalesChannels.Web;
+            return api.SendAsync<OrderView>(HttpMethod.Post, "assistant/checkout", request, ct);
+        });
         clients.MapGet("/orders", (SecurityApiClient api, CancellationToken ct) => api.SendAsync<List<OrderView>>(HttpMethod.Get, "assistant/orders", ct: ct));
         clients.MapPost("/orders/{id:guid}/rating", (Guid id, PurchaseRatingRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<PurchaseRatingView>(HttpMethod.Post, $"assistant/orders/{id}/rating", request, ct));
         var staff = app.MapGroup("/account/shop/staff").RequireAuthorization(p => p.RequireRole(Roles.Administrator, Roles.Logistics));

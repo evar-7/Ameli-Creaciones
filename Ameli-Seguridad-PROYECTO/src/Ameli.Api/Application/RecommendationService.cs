@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Ameli.Api.Application;
 
 public sealed class RecommendationService(SecurityDbContext db, ProductInformationService products,
-    IRecommendationProfileProvider profiles, TimeProvider clock)
+    IRecommendationProfileProvider profiles, TimeProvider clock, IRecommendationRankingProvider ranking,
+    ILogger<RecommendationService> logger)
 {
     private const string RulesVersion = "IAR-RULES-V2";
     private DateTimeOffset Now => clock.GetUtcNow();
@@ -137,13 +138,23 @@ public sealed class RecommendationService(SecurityDbContext db, ProductInformati
                                   select new { p.Id, p.Name, CategoryName = c.Name, p.Icon, p.UnitPrice, p.StockQuantity, p.Material }).ToListAsync(ct);
         var ids = productsData.Select(x => x.Id).ToArray();
         var sizes = await db.ProductSizes.AsNoTracking().Where(x => ids.Contains(x.ProductId)).ToListAsync(ct);
+        var since = Now.AddDays(-90);
+        var sales = await (from line in db.OrderItems.AsNoTracking()
+                           join order in db.Orders.AsNoTracking() on line.OrderId equals order.Id
+                           where ids.Contains(line.ProductId) && order.CreatedAtUtc >= since && order.CreatedAtUtc <= Now
+                               && order.PaymentStatus == "Pagado" && order.Status != OrderStatuses.Cancelled
+                           group line by line.ProductId into g
+                           select new { ProductId = g.Key, Quantity = g.Sum(x => (long)x.Quantity) })
+            .ToDictionaryAsync(x => x.ProductId, x => x.Quantity, ct);
         var list = new List<RecommendationAlternativeView>();
-        foreach (var p in productsData)
+        // Bestseller order is independent of personal preferences. All safety filters still apply.
+        foreach (var p in productsData.OrderByDescending(p => sales.GetValueOrDefault(p.Id)).ThenBy(p => p.Name).ThenBy(p => p.Id))
         {
             if (string.IsNullOrWhiteSpace(p.Material) || ProductSizing.AllergyConflict(p.Material, pet.Allergies)) continue;
-            var size = sizes.Where(s => s.ProductId == p.Id && pet.HeightCm >= s.MinHeightCm && pet.HeightCm <= s.MaxHeightCm
-                && pet.WeightKg >= s.MinWeightKg && pet.WeightKg <= s.MaxWeightKg).OrderBy(s => s.MinHeightCm).FirstOrDefault();
-            if (size is null) continue;
+            var matches = sizes.Where(s => s.ProductId == p.Id && pet.HeightCm >= s.MinHeightCm && pet.HeightCm <= s.MaxHeightCm
+                && pet.WeightKg >= s.MinWeightKg && pet.WeightKg <= s.MaxWeightKg).ToArray();
+            if (matches.Length != 1) continue;
+            var size = matches[0];
             list.Add(new RecommendationAlternativeView(p.Id, p.Name, p.CategoryName, p.Icon, p.UnitPrice, p.StockQuantity, size.Name, RecommendationConfidence.Low, true));
             if (list.Count == 4) break;
         }
@@ -200,19 +211,43 @@ public sealed class RecommendationService(SecurityDbContext db, ProductInformati
                     petView, [], [], alternatives, Now, $"/perfil/mascotas/{pet.Id}/preferencias", "Ajustar preferencias");
             }
 
-            var ordered = matches.OrderByDescending(x => x.Score).ThenBy(x => x.Product.Name).Take(8).Select(x =>
+            var ranked = await ranking.RankAsync(profile, matches.Select(x => new RankingCandidate(x.Product.Id,
+                x.Score, x.Product.Style, x.Product.Material, x.Product.Colors)).ToArray(), ct);
+            var byId = matches.ToDictionary(x => x.Product.Id);
+            if (ranked.ProductIds.Count == 0 || ranked.ProductIds.Any(id => !byId.ContainsKey(id)))
+                throw new RecommendationProviderUnavailableException("La IA no devolvió candidatos seguros.");
+            var selected = ranked.ProductIds.Distinct().Take(8).Select(id => byId[id]).ToArray();
+            var ordered = selected.Select(x =>
             {
                 var token = Token(pet.Id, pet.Revision, pet.UpdatedAtUtc, pet.PreferencesUpdatedAtUtc, x.Product, x.Trend, x.Confidence);
                 return Item(x.Product, x.Size, x.Confidence, token, x.Reason);
             }).ToList();
 
-            return new("ok", $"Estas recomendaciones se calcularon para {pet.Name}.", petView, [], ordered, [], Now, "/productos", "Ver catálogo");
+            var batchId = Guid.NewGuid();
+            var firstPurchase = await db.Orders.AsNoTracking().Where(o => o.OwnerUserId == actor.UserId
+                && o.PaymentStatus == "Pagado" && o.Status != OrderStatuses.Cancelled)
+                .Select(o => (DateTimeOffset?)o.CreatedAtUtc).MinAsync(ct);
+            db.RecommendationObservations.AddRange(selected.Select(x => new RecommendationObservation
+            {
+                BatchId = batchId, ProductId = x.Product.Id, OccurredAtUtc = Now,
+                Species = pet.Species, Size = x.Size, CategoryId = x.Product.CategoryId,
+                CategoryName = x.Product.CategoryName, Material = x.Product.Material,
+                ColorsJson = System.Text.Json.JsonSerializer.Serialize(x.Product.Colors), Style = x.Product.Style,
+                Source = ranked.Source, Channel = query.Channel, CustomerFirstPurchaseAtUtc = firstPurchase
+            }));
+            await db.SaveChangesAsync(ct);
+            return new("ok", ranked.Source == "ExternalAI"
+                ? $"Nuevas recomendaciones personalizadas por IA para {pet.Name}."
+                : $"Recomendaciones del motor local para {pet.Name}.", petView, [], ordered, [], Now, "/productos", "Ver catálogo");
         }
-        catch
+        catch (Exception ex) when (ex is RecommendationProviderUnavailableException or System.Text.Json.JsonException)
         {
+            logger.LogWarning(ex, "Recomendaciones: se activó el modo alternativo seguro.");
             var alternatives = await AlternativesAsync(profile, null, ct);
-            return new("fallback", "No se pudo recalcular en este momento. Se muestran alternativas seguras disponibles.",
-                petView, [], [], alternatives, Now, "/recomendados", "Reintentar cálculo");
+            return new("fallback", alternatives.Count > 0
+                ? "Alternativas no personalizadas por IA: productos disponibles ordenados por unidades vendidas en los últimos 90 días, compatibles con especie, talla y alergias. Los productos sin ventas quedan al final."
+                : "La IA no está disponible y no hay alternativas compatibles con especie, talla, alergias y stock. Puedes reintentar sin omitir estas restricciones.",
+                petView, [], [], alternatives, Now, "/recomendados", "Reintentar");
         }
     }
 

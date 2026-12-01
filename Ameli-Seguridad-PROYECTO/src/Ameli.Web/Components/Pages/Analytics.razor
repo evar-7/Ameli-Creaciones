@@ -1,0 +1,36 @@
+@page "/administracion/analisis"
+@attribute [Authorize(Roles = Roles.Administrator)]
+
+<PageTitle>Ventas y análisis | Ameli</PageTitle>
+<PageHeading Eyebrow="Administración · Análisis" Title="Ventas y análisis del negocio" Description="Resultados del día, comportamiento de compra, tendencias e inventario. Fechas en hora de Costa Rica." />
+<div id="analytics" data-refresh-ms="30000">
+    <section class="panel">
+        <h2>Filtros del reporte</h2>
+        <form id="analytics-filters" class="analytics-filters">
+            <AntiforgeryToken />
+            <label>Fecha inicial<input type="date" name="DateFrom" /></label>
+            <label>Fecha final<input type="date" name="DateTo" /></label>
+            <label>Canal<select name="Channel"><option value="">Todos los canales</option><option>Web</option><option>Android</option><option>No registrado</option></select></label>
+            <label>Estado del pedido<select name="OrderStatus"><option value="">Todos los estados de venta</option><option>Confirmado</option><option>En preparación</option><option>En camino</option><option>Entregado</option><option>Cancelado</option></select></label>
+            <label>Segmento<select name="Segment"><option value="">Todos los clientes</option><option value="new">Nuevos</option><option value="returning">Recurrentes</option></select></label>
+            <label>Categoría<select name="CategoryId"><option value="">Todas las categorías</option></select></label>
+            <label>Especie<select name="Species"><option value="">Todas las especies</option><option>Perro</option><option>Gato</option><option>Todos</option><option>Otro</option></select></label>
+            <label class="analytics-check"><input type="checkbox" name="CompareSpecies" /> Comparar especies</label>
+            <div class="grupo-botones"><button class="boton primario" type="submit">Aplicar</button><button class="boton secundario" id="analytics-clear" type="button">Limpiar</button></div>
+        </form>
+        <p id="analytics-active-filters" class="analytics-note">Cargando filtros del día…</p>
+    </section>
+    <div id="analytics-feedback" class="feedback oculto" role="status" aria-live="polite" tabindex="-1"></div>
+    <div class="analytics-toolbar">
+        <p id="analytics-updated" role="status">Consultando datos…</p>
+        <button id="analytics-refresh" class="boton secundario" type="button">Actualizar ahora</button>
+        <label>Reporte a exportar<select id="analytics-export-report"><option value="all">Todos los reportes</option><option value="sales">Ventas</option><option value="purchases">Comportamiento de compra</option><option value="trends">Tendencias</option><option value="inventory">Inventario</option></select></label>
+        <button class="boton secundario" data-export-format="xlsx" type="button" disabled>Exportar a Excel</button>
+        <button class="boton secundario" data-export-format="pdf" type="button" disabled>Exportar a PDF</button>
+    </div>
+    <section id="analytics-sales" class="panel" aria-labelledby="sales-title"><h2 id="sales-title">Ventas</h2><p>Cargando indicadores…</p></section>
+    <section id="analytics-purchases" class="panel" aria-labelledby="purchases-title"><h2 id="purchases-title">Comportamiento de compra</h2><p>Cargando reporte…</p></section>
+    <section id="analytics-trends" class="panel" aria-labelledby="trends-title"><h2 id="trends-title">Tendencias por especie</h2><p>Cargando tendencias…</p></section>
+    <section id="analytics-inventory" class="panel" aria-labelledby="inventory-title"><h2 id="inventory-title">Riesgos de inventario</h2><p>Cargando inventario…</p></section>
+    <details class="panel"><summary>Cómo se calculan estos datos</summary><p id="analytics-methodology"></p><p>Los canales históricos no registrados solo se incluyen en Todos o No registrado. Las proyecciones usan días completos y no crean compras automáticamente.</p></details>
+</div>

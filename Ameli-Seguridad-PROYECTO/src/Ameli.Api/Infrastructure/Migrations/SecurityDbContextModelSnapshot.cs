@@ -509,6 +509,14 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("carrier_confirmation");
 
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("No registrado")
+                        .HasColumnName("channel");
+
                     b.Property<Guid>("CheckoutRequestId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("checkout_request_id");
@@ -659,6 +667,8 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.HasIndex("OwnerUserId", "CheckoutRequestId")
                         .IsUnique();
 
+                    b.HasIndex("CreatedAtUtc", "Channel", "Status");
+
                     b.ToTable("customer_orders", (string)null);
                 });
 
@@ -668,6 +678,34 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
+
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("category_name");
+
+                    b.Property<bool>("DimensionsCapturedAtSale")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false)
+                        .HasColumnName("dimensions_captured_at_sale");
+
+                    b.Property<string>("ColorsJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("colors_json");
+
+                    b.Property<string>("Material")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("material");
 
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uniqueidentifier")
@@ -717,6 +755,18 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(40)")
                         .HasColumnName("sku");
+
+                    b.Property<string>("Species")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("species");
+
+                    b.Property<string>("Style")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("style");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
@@ -788,6 +838,66 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.HasIndex("OwnerUserId", "IsDefault");
 
                     b.ToTable("delivery_addresses", (string)null);
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.InventoryPurchaseDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<bool>("HumanReviewed")
+                        .HasColumnType("bit")
+                        .HasColumnName("human_reviewed");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)")
+                        .HasColumnName("product_name");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("SnapshotId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("snapshot_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("status");
+
+                    b.Property<decimal?>("ValidatedAccuracyPercent")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)")
+                        .HasColumnName("validated_accuracy_percent");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("SnapshotId", "ProductId")
+                        .IsUnique();
+
+                    b.ToTable("inventory_purchase_drafts", (string)null);
                 });
 
             modelBuilder.Entity("Ameli.Api.Domain.OrderIncident", b =>
@@ -1365,6 +1475,91 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.ToTable("recommendation_feedback", (string)null);
                 });
 
+            modelBuilder.Entity("Ameli.Api.Domain.RecommendationObservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("batch_id");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("category_id");
+
+                    b.Property<string>("CategoryName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("category_name");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("channel");
+
+                    b.Property<string>("ColorsJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("colors_json");
+
+                    b.Property<DateTimeOffset?>("CustomerFirstPurchaseAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("customer_first_purchase_at_utc");
+
+                    b.Property<string>("Material")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)")
+                        .HasColumnName("material");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("occurred_at_utc");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("Size")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("size");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Species")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("species");
+
+                    b.Property<string>("Style")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("style");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId", "ProductId")
+                        .IsUnique();
+
+                    b.HasIndex("OccurredAtUtc", "Species");
+
+                    b.ToTable("recommendation_observations", (string)null);
+                });
+
             modelBuilder.Entity("Ameli.Api.Domain.RecoveryAttempt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1728,6 +1923,21 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.HasOne("Ameli.Api.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.InventoryPurchaseDraft", b =>
+                {
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ameli.Api.Domain.BaseProduct", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

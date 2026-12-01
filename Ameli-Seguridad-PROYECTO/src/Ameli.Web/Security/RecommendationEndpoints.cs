@@ -18,7 +18,11 @@ public static class RecommendationEndpoints
         group.MapGet("/pets", async (SecurityApiClient api, CancellationToken ct) =>
             Results.Ok((await api.SendAsync<List<PetView>>(HttpMethod.Get, "customer/pets", ct: ct)).Where(x => x.IsActive).ToList()));
         group.MapGet("/list", async (HttpContext context, SecurityApiClient api) =>
-            Results.Ok(await api.SendAsync<RecommendationResultView>(HttpMethod.Get, "customer/recommendations" + context.Request.QueryString, ct: context.RequestAborted)));
+        {
+            var query = QueryString.Create(context.Request.Query.Where(x => !string.Equals(x.Key, "Channel", StringComparison.OrdinalIgnoreCase)))
+                .Add("Channel", SalesChannels.Web);
+            return Results.Ok(await api.SendAsync<RecommendationResultView>(HttpMethod.Get, "customer/recommendations" + query, ct: context.RequestAborted));
+        });
         group.MapGet("/explanation", async (HttpContext context, SecurityApiClient api) =>
             Results.Ok(await api.SendAsync<RecommendationExplanationView>(HttpMethod.Get, "customer/recommendations/explanation" + context.Request.QueryString, ct: context.RequestAborted)));
         group.MapPost("/feedback", async (RecommendationFeedbackRequest request, SecurityApiClient api, CancellationToken ct) =>
