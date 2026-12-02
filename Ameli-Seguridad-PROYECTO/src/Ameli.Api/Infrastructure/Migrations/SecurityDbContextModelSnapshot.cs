@@ -1545,6 +1545,20 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<string>("ApprovedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)")
+                        .HasColumnName("approved_by_name");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("approved_by_user_id");
+
                     b.Property<string>("CancellationReason")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -1596,6 +1610,10 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("revision");
 
+                    b.Property<DateTimeOffset?>("SentAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("sent_at_utc");
+
                     b.Property<Guid?>("SourceForecastId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("source_forecast_id");
@@ -1626,6 +1644,8 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnName("updated_at_utc");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
 
                     b.HasIndex("Number")
                         .IsUnique();
@@ -2342,6 +2362,11 @@ namespace Ameli.Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Ameli.Api.Domain.PurchaseOrder", b =>
                 {
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Ameli.Api.Domain.AppUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")

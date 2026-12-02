@@ -35,6 +35,10 @@ public sealed class PurchaseOrder
     public decimal Total { get; set; }
     public Guid CreatedByUserId { get; set; }
     public string CreatedByName { get; set; } = "";
+    public Guid? ApprovedByUserId { get; set; }
+    public string ApprovedByName { get; set; } = "";
+    public DateTimeOffset? ApprovedAtUtc { get; set; }
+    public DateTimeOffset? SentAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public string CancellationReason { get; set; } = "";

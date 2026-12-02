@@ -13,6 +13,7 @@ public sealed class SupplyStoriesTests : IAsyncLifetime
     private readonly SecurityDbContext db = new(new DbContextOptionsBuilder<SecurityDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
     private readonly TestClock clock = new();
     private readonly Actor admin = new(Guid.NewGuid(), Guid.NewGuid());
+    private readonly Actor logistics = new(Guid.NewGuid(), Guid.NewGuid());
     private readonly CaptureAudit audit = new();
     private readonly TestTransactions transactions = new();
     private readonly ProductCategory category = new() { Name = "Ropa" };
@@ -26,6 +27,7 @@ public sealed class SupplyStoriesTests : IAsyncLifetime
         clock.Advance(new DateTimeOffset(2026, 12, 1, 18, 0, 0, TimeSpan.Zero) - clock.GetUtcNow());
         product.CategoryId = category.Id; product.SupplierId = supplier.Id;
         db.Users.Add(new() { Id = admin.UserId, Name = "Administradora Prueba", Email = "admin@ameli.test", RoleName = Roles.Administrator });
+        db.Users.Add(new() { Id = logistics.UserId, Name = "Logística Prueba", Email = "logistica@ameli.test", RoleName = Roles.Logistics });
         db.Categories.Add(category); db.Suppliers.Add(supplier); db.BaseProducts.Add(product); await db.SaveChangesAsync();
     }
     public async Task DisposeAsync() { await db.DisposeAsync(); transactions.Dispose(); }
@@ -42,6 +44,7 @@ public sealed class SupplyStoriesTests : IAsyncLifetime
         Name = "Taller actualizado", Email = "nuevo@ameli.test", Phone = "88776655", Address = "Nueva dirección", ContactName = "Nuevo contacto", Notes = "Atención de lunes a viernes" };
     private PurchaseOrderCreateRequest Purchase(Guid? forecast = null) => new() { RequestId = Guid.NewGuid(), SupplierId = supplier.Id,
         ExpectedDate = Today.AddDays(5), Lines = [new() { ProductId = product.Id, Quantity = 3, UnitCost = 1234.56m }], SourceForecastId = forecast };
+    private static PurchaseOrderApproveRequest Approve(Guid revision) => new() { Revision = revision, Confirmed = true };
     private InventoryAdjustmentRequest Adjustment(string type = "Salida", int quantity = 2) => new()
     { RequestId = Guid.NewGuid(), Sku = product.Sku, Revision = product.Revision, Type = type, Quantity = quantity, Reason = "Conteo físico", Observation = "Diferencia verificada en bodega", Confirmed = true };
     private async Task<int> Stock() => await db.BaseProducts.AsNoTracking().Where(p => p.Id == product.Id).Select(p => p.StockQuantity).SingleAsync();
@@ -321,5 +324,46 @@ public sealed class SupplyStoriesTests : IAsyncLifetime
         product.Name = "Nombre nuevo"; product.Sku = "AML-NUEVO"; product.UnitCost = 9999; await db.SaveChangesAsync();
         var history = await Service.PurchaseAsync(admin, order.Id, Origin, default); var line = Assert.Single(history.Lines);
         Assert.Equal("Suéter original", line.Name); Assert.Equal("AML-SUPPLY-001", line.Sku); Assert.Equal(1234.56m, line.UnitCost);
+    }
+    [Fact]
+    public async Task GOL025_DraftApprovalValidatesAndRegistersApprovalAndSend()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var approved = await Service.ApproveAndSendPurchaseAsync(admin, created.Id, Approve(created.Revision), Origin, default);
+        Assert.Equal(PurchaseOrderStatuses.Approved, approved.Status);
+        Assert.NotNull(approved.ApprovedAtUtc); Assert.NotNull(approved.SentAtUtc);
+        Assert.Equal(admin.UserId, approved.ApprovedByUserId); Assert.Equal("Administradora Prueba", approved.ApprovedByName);
+        var eventLog = Assert.Single(audit.Events, e => e.Action == "purchase_approve_send" && e.Outcome == "Exitoso");
+        Assert.Contains("Aprobada", eventLog.AfterJson);
+    }
+    [Fact]
+    public async Task GOL025_InvalidLineBlocksApprovalAndIdentifiesLineToFix()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var line = await db.PurchaseOrderLines.SingleAsync(l => l.PurchaseOrderId == created.Id);
+        line.Quantity = 0; await db.SaveChangesAsync();
+        var ex = await Assert.ThrowsAsync<SecurityFault>(() => Service.ApproveAndSendPurchaseAsync(admin, created.Id, Approve(created.Revision), Origin, default));
+        Assert.Equal("purchase_invalid_lines", ex.Code); Assert.Contains("Lines[0].Quantity", ex.Errors!.Keys);
+        var persisted = await db.PurchaseOrders.AsNoTracking().SingleAsync(o => o.Id == created.Id);
+        Assert.Equal(PurchaseOrderStatuses.Draft, persisted.Status); Assert.Null(persisted.ApprovedAtUtc);
+    }
+    [Fact]
+    public async Task GOL025_AlreadyApprovedOrderIsIdempotentAndKeepsOriginalApprovalDate()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var first = await Service.ApproveAndSendPurchaseAsync(admin, created.Id, Approve(created.Revision), Origin, default);
+        var second = await Service.ApproveAndSendPurchaseAsync(admin, created.Id, new() { Revision = Guid.NewGuid(), Confirmed = false }, Origin, default);
+        Assert.Equal(first.ApprovedAtUtc, second.ApprovedAtUtc); Assert.Equal(first.SentAtUtc, second.SentAtUtc);
+        Assert.Equal(PurchaseOrderStatuses.Approved, second.Status);
+    }
+    [Fact]
+    public async Task GOL025_UnauthorizedApprovalAttemptIsBlockedAndAudited()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var ex = await Assert.ThrowsAsync<SecurityFault>(() => Service.ApproveAndSendPurchaseAsync(logistics, created.Id, Approve(created.Revision), Origin, default));
+        Assert.Equal("forbidden", ex.Code);
+        var persisted = await db.PurchaseOrders.AsNoTracking().SingleAsync(o => o.Id == created.Id);
+        Assert.Equal(PurchaseOrderStatuses.Draft, persisted.Status);
+        Assert.Contains(audit.Events, e => e.Action == "supply_access_denied" && e.Outcome == "Rechazado");
     }
 }

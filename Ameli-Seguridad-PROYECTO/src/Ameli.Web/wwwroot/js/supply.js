@@ -51,6 +51,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const s = data.supplier; target.append(el("h3", "Proveedor al crear la orden"), el("p", `${s.name} · ${s.email} · ${s.phone}`), el("p", `Dirección: ${s.address || "No registrada"} · Contacto: ${s.contactName || "No registrado"}`));
     table(target, "Productos y costos registrados", ["SKU", "Producto", "Cantidad", "Costo unitario", "Total", "Recibidas"], data.lines.map(l => [l.sku, l.name, number(l.quantity), money(l.unitCost), money(l.total), number(l.receivedQuantity)]));
     target.append(el("p", `Creada por ${data.createdByName} · ${date(data.createdAtUtc)} · Última actualización: ${date(data.updatedAtUtc)}`, "supply-note"));
+    if (data.approvedAtUtc) target.append(el("p", `Aprobada y enviada por ${data.approvedByName || "usuario administrador"} · Aprobación: ${date(data.approvedAtUtc)} · Envío: ${date(data.sentAtUtc)}`, "supply-note"));
     if (data.cancellationReason) target.append(el("p", "Motivo de cancelación: " + data.cancellationReason));
   }
 
@@ -175,9 +176,35 @@ document.addEventListener("DOMContentLoaded", () => {
     } else { supplierContact(); addLine(); }
   }
   async function purchaseDetail() {
-    const target = document.getElementById("purchase-details"), form = document.getElementById("purchase-cancel"), feedback = document.getElementById("purchase-detail-feedback"); let current;
+    const target = document.getElementById("purchase-details"), form = document.getElementById("purchase-cancel"), approve = document.getElementById("purchase-approve"), feedback = document.getElementById("purchase-detail-feedback"); let current;
     const path = "purchases/" + root.dataset.id;
-    function render(data) { current = data; orderSummary(target, data); document.getElementById("purchase-cancel-panel").classList.toggle("oculto", !["Borrador", "Aprobada", "Parcialmente recibida"].includes(data.status)); }
+    const lineErrors = document.getElementById("purchase-approve-line-errors");
+    function renderApproveErrors(error) {
+      lineErrors.replaceChildren();
+      const entries = Object.entries(error.errors || {}).filter(([key]) => key.startsWith("Lines["));
+      if (!entries.length) { lineErrors.classList.add("oculto"); return; }
+      for (const [field, details] of entries) lineErrors.append(el("li", `${field}: ${details.join(" ")}`));
+      lineErrors.classList.remove("oculto");
+    }
+    function render(data) {
+      current = data; orderSummary(target, data); lineErrors.classList.add("oculto"); lineErrors.replaceChildren();
+      document.getElementById("purchase-approve-panel").classList.toggle("oculto", data.status !== "Borrador");
+      document.getElementById("purchase-cancel-panel").classList.toggle("oculto", !["Borrador", "Aprobada", "Parcialmente recibida"].includes(data.status));
+    }
+    approve.addEventListener("submit", async e => {
+      e.preventDefault(); clear(approve, feedback); renderApproveErrors({});
+      if (!current || !valid(approve, feedback)) return;
+      const submit = approve.querySelector('[type="submit"]'); submit.disabled = true;
+      try {
+        const updated = await request(path + "/approve-send", "POST", { revision: current.revision, confirmed: input(approve, "Confirmed").checked });
+        render(updated);
+        message(feedback, updated.approvedAtUtc ? "Orden aprobada y enviada al proveedor." : "La orden ya estaba aprobada; se conserva la fecha original.", true);
+        approve.reset();
+      } catch (error) {
+        errors(approve, feedback, error);
+        renderApproveErrors(error);
+      } finally { submit.disabled = false; }
+    });
     form.addEventListener("submit", async e => { e.preventDefault(); clear(form, feedback); if (!current || !valid(form, feedback)) return; const submit = form.querySelector('[type="submit"]'); submit.disabled = true; try { render(await request(path + "/cancel", "POST", { revision: current.revision, reason: input(form, "Reason").value.trim(), confirmed: input(form, "Confirmed").checked })); message(feedback, "Orden cancelada. Se conserva el historial y el stock registrado.", true); } catch (error) { errors(form, feedback, error); } finally { submit.disabled = false; } });
     render(await request(path));
   }

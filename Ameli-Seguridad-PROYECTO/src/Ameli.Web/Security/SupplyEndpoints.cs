@@ -28,6 +28,7 @@ public static class SupplyEndpoints
         group.MapGet("/purchases", (HttpContext context, SecurityApiClient api) => api.SendAsync<PagedResult<PurchaseOrderView>>(HttpMethod.Get, "admin/supply/purchases" + context.Request.QueryString, ct: context.RequestAborted));
         group.MapGet("/purchases/{id:guid}", (Guid id, SecurityApiClient api, CancellationToken ct) => api.SendAsync<PurchaseOrderView>(HttpMethod.Get, $"admin/supply/purchases/{id}", ct: ct));
         group.MapPost("/purchases", (PurchaseOrderCreateRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<PurchaseOrderView>(HttpMethod.Post, "admin/supply/purchases", request, ct));
+        group.MapPost("/purchases/{id:guid}/approve-send", (Guid id, PurchaseOrderApproveRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<PurchaseOrderView>(HttpMethod.Post, $"admin/supply/purchases/{id}/approve-send", request, ct));
         group.MapPost("/purchases/{id:guid}/cancel", (Guid id, PurchaseOrderCancelRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<PurchaseOrderView>(HttpMethod.Post, $"admin/supply/purchases/{id}/cancel", request, ct));
     }
 }

@@ -6,6 +6,16 @@
 <div id="supply-root" data-page="purchase-detail" data-id="@Id">
     <div id="purchase-detail-feedback" class="feedback oculto" role="alert" tabindex="-1"></div>
     <section id="purchase-details" class="panel"><p>Consultando orden…</p></section>
+    <section id="purchase-approve-panel" class="panel oculto">
+        <h2>Aprobar y enviar orden</h2>
+        <form id="purchase-approve" class="formulario-apilado" novalidate>
+            <label class="supply-check"><input name="Confirmed" type="checkbox" required /> Confirmo que la orden está validada y lista para enviarse al proveedor.</label>
+            <small class="field-error" data-error="Confirmed"></small>
+            <small class="field-error" data-error="Revision"></small>
+            <ul id="purchase-approve-line-errors" class="supply-warning oculto"></ul>
+            <button type="submit" class="boton primario">Aprobar y enviar</button>
+        </form>
+    </section>
     <section id="purchase-cancel-panel" class="panel oculto">
         <h2>Cancelar orden en proceso</h2>
         <form id="purchase-cancel" class="formulario-apilado" novalidate>
