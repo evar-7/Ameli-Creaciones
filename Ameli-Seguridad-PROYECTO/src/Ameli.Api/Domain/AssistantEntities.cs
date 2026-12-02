@@ -65,6 +65,11 @@ public sealed class CustomerOrder
     public string CarrierConfirmation { get; set; } = "";
     public bool PointsEnabled { get; set; }
     public bool RatingEnabled { get; set; }
+    public int RedeemedPoints { get; set; }
+    public decimal RedeemedAmount { get; set; }
+    public int EarnedPoints { get; set; }
+    public DateTimeOffset? PointsAwardedAtUtc { get; set; }
+    public DateTimeOffset? PointsExpireAtUtc { get; set; }
 }
 public sealed class CustomerOrderItem
 {
@@ -151,4 +156,33 @@ public sealed class PaymentAttempt
     public string Provider { get; set; } = "";
     public string Reference { get; set; } = "";
     public DateTimeOffset OccurredAtUtc { get; set; }
+}
+
+public sealed class LoyaltyPointLot
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OwnerUserId { get; set; }
+    public Guid SourceOrderId { get; set; }
+    public int GrantedPoints { get; set; }
+    public int RemainingPoints { get; set; }
+    public DateTimeOffset GrantedAtUtc { get; set; }
+    public DateTimeOffset ExpiresAtUtc { get; set; }
+}
+
+public sealed class LoyaltyRedemption
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OwnerUserId { get; set; }
+    public Guid OrderId { get; set; }
+    public int Points { get; set; }
+    public decimal Amount { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset? RefundedAtUtc { get; set; }
+}
+
+public sealed class LoyaltyRedemptionAllocation
+{
+    public Guid RedemptionId { get; set; }
+    public Guid LotId { get; set; }
+    public int Points { get; set; }
 }

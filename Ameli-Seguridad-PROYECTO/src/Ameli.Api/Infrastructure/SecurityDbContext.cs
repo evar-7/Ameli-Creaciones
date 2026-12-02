@@ -41,6 +41,7 @@ public sealed partial class SecurityDbContext(DbContextOptions<SecurityDbContext
             e.Property(x => x.NormalizedEmail).HasMaxLength(254);
             e.Property(x => x.PasswordHash).HasMaxLength(512);
             e.Property(x => x.RoleName).HasMaxLength(30);
+            e.Property(x => x.PromoEmailEnabled).HasDefaultValue(true);
             e.HasIndex(x => x.NormalizedEmail).IsUnique();
             e.HasOne<AppRole>().WithMany().HasForeignKey(x => x.RoleName).OnDelete(DeleteBehavior.Restrict);
         });

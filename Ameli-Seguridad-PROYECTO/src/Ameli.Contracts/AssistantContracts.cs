@@ -96,6 +96,7 @@ public sealed class CheckoutRequest
     [MaxLength(7)] public string ExpirationDate { get; set; } = "";
     [MaxLength(100)] public string CardholderName { get; set; } = "";
     [MaxLength(4)] public string Cvc { get; set; } = "";
+    public bool RedeemPoints { get; set; }
 }
 public static class OrderStatuses
 {
@@ -124,7 +125,8 @@ public sealed record OrderView(Guid Id, string Number, string Status, DateTimeOf
     string Carrier, string TrackingNumber, DateTimeOffset CreatedAtUtc, decimal Total,
     string DeliverySnapshot, List<OrderItemView> Items, List<OrderStatusView>? History = null,
     decimal Subtotal = 0, decimal Discount = 0, decimal Tax = 0, string PaymentMode = "", string PaymentReference = "",
-    OrderFulfillmentView? Fulfillment = null, List<OrderIncidentView>? Incidents = null, PurchaseRatingView? Rating = null);
+    OrderFulfillmentView? Fulfillment = null, List<OrderIncidentView>? Incidents = null, PurchaseRatingView? Rating = null,
+    int RedeemedPoints = 0, decimal RedeemedAmount = 0, int EarnedPoints = 0, DateTimeOffset? PointsExpireAtUtc = null);
 public sealed record OrderStatusView(string Status, DateTimeOffset OccurredAtUtc, string Carrier, string TrackingNumber, string ActorName = "");
 public sealed record ProductImagePayload(string ContentType, byte[] Content);
 
@@ -168,3 +170,9 @@ public sealed record OrderFulfillmentView(string PaymentStatus, Guid? Responsibl
     bool PointsEnabled, bool RatingEnabled, string? InventoryAlert);
 public sealed record OrderIncidentView(Guid Id, string Detail, string MissingItems, string ReportedByName, DateTimeOffset OccurredAtUtc);
 public sealed record PurchaseRatingView(int Stars, string Comment, DateTimeOffset CreatedAtUtc);
+
+public sealed record LoyaltySummaryView(int AvailablePoints, decimal AvailableAmount, DateTimeOffset? NextExpirationAtUtc,
+    List<LoyaltyMovementView> Movements);
+
+public sealed record LoyaltyMovementView(DateTimeOffset OccurredAtUtc, string Type, int Points, decimal Amount,
+    string Detail, string? OrderNumber = null, DateTimeOffset? ExpiresAtUtc = null);

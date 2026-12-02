@@ -13,6 +13,8 @@ namespace Ameli.Api.Application;
 public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTransaction transactions,
     ProductInformationService products, TimeProvider clock, IPaymentGateway payments, IOptions<CommerceOptions> options, IDataProtectionProvider protection)
 {
+    private const decimal ColonesPerPoint = 1000m;
+
     private async Task<AppUser> Client(Actor actor, CancellationToken ct) =>
         await db.Users.SingleOrDefaultAsync(user => user.Id == actor.UserId && user.IsActive && user.RoleName == Roles.Client, ct)
         ?? throw new SecurityFault("forbidden", "Esta función requiere una cuenta de cliente.", 403);
@@ -55,6 +57,10 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
         if (ProductSizing.Evaluate(product, pet.Species, pet.HeightCm, pet.WeightKg).SuggestedSize != size)
             throw new SecurityFault("invalid_size", "La talla ya no coincide de forma segura con el perfil. Solicita nuevas recomendaciones.", 409);
     }
+
+    private async Task<int> AvailablePointsAsync(Guid userId, DateTimeOffset now, CancellationToken ct) =>
+        await db.LoyaltyPointLots.Where(lot => lot.OwnerUserId == userId && lot.RemainingPoints > 0 && lot.ExpiresAtUtc > now)
+            .SumAsync(lot => lot.RemainingPoints, ct);
 
     public async Task<CartAddResult> AddAsync(Actor actor, AddCartRequest request, RequestOrigin origin, CancellationToken ct)
     {
@@ -203,12 +209,23 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
             throw new SecurityFault("cart_changed", "El carrito cambió. Revisa los importes y confirma nuevamente.", 409);
 
         var lines = await db.CartLines.Where(line => line.OwnerUserId == actor.UserId).ToListAsync(ct);
+        var redeemPoints = 0;
+        var redeemAmount = 0m;
+        if (request.RedeemPoints)
+        {
+            var availablePoints = await AvailablePointsAsync(actor.UserId, clock.GetUtcNow(), ct);
+            var maxPointsByTotal = (int)Math.Floor(cart.Total / ColonesPerPoint);
+            redeemPoints = Math.Min(availablePoints, maxPointsByTotal);
+            redeemAmount = decimal.Round(redeemPoints * ColonesPerPoint, 2);
+        }
+        var payableTotal = decimal.Round(Math.Max(0m, cart.Total - redeemAmount), 2);
         var order = new CustomerOrder
         {
             OwnerUserId = actor.UserId, CheckoutRequestId = request.RequestId,
             CreatedAtUtc = clock.GetUtcNow(), UpdatedAtUtc = clock.GetUtcNow(),
             DeliverySnapshot = $"{address.Province}, {address.Canton}, {address.District}. {address.ExactAddress}. Referencia: {address.Reference}",
-            Subtotal = cart.Subtotal, Discount = cart.Discount, Tax = cart.Tax, Total = cart.Total,
+            Subtotal = cart.Subtotal, Discount = cart.Discount, Tax = cart.Tax, Total = payableTotal,
+            RedeemedPoints = redeemPoints, RedeemedAmount = redeemAmount,
             Channel = request.Channel is SalesChannels.Web or SalesChannels.Android ? request.Channel
                 : throw new SecurityFault("invalid_channel", "Selecciona un canal válido.")
         };
@@ -227,10 +244,10 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
                 PetSnapshot = pet is null ? "Sin mascota vinculada" : $"{pet.Name}; {pet.Species}; {pet.Breed}; {pet.AgeYears} años; {pet.WeightKg} kg; {pet.HeightCm} cm; Alergias: {(pet.Allergies.Length > 0 ? pet.Allergies : "Sin alergias conocidas")}" 
             });
         }
-        var authorization = await payments.AuthorizeAsync(actor.UserId, request, cart.Total, ct);
+        var authorization = await payments.AuthorizeAsync(actor.UserId, request, payableTotal, ct);
         var payment = new PaymentAttempt
         {
-            OwnerUserId = actor.UserId, RequestId = request.RequestId, Amount = cart.Total,
+            OwnerUserId = actor.UserId, RequestId = request.RequestId, Amount = payableTotal,
             Provider = authorization.Provider, Reference = authorization.Reference,
             Status = authorization.Approved ? "Aprobado" : "Rechazado", OccurredAtUtc = clock.GetUtcNow()
         };
@@ -241,6 +258,30 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             throw new SecurityFault("payment_declined", "Pago rechazado, intenta con otra tarjeta", 402);
+        }
+        if (redeemPoints > 0)
+        {
+            var redemption = new LoyaltyRedemption
+            {
+                OwnerUserId = actor.UserId,
+                OrderId = order.Id,
+                Points = redeemPoints,
+                Amount = redeemAmount,
+                CreatedAtUtc = clock.GetUtcNow()
+            };
+            db.LoyaltyRedemptions.Add(redemption);
+            var remaining = redeemPoints;
+            var lots = await db.LoyaltyPointLots.Where(lot => lot.OwnerUserId == actor.UserId && lot.RemainingPoints > 0 && lot.ExpiresAtUtc > clock.GetUtcNow())
+                .OrderBy(lot => lot.ExpiresAtUtc).ThenBy(lot => lot.GrantedAtUtc).ToListAsync(ct);
+            foreach (var lot in lots)
+            {
+                if (remaining <= 0) break;
+                var used = Math.Min(lot.RemainingPoints, remaining);
+                lot.RemainingPoints -= used;
+                remaining -= used;
+                db.LoyaltyRedemptionAllocations.Add(new LoyaltyRedemptionAllocation { RedemptionId = redemption.Id, LotId = lot.Id, Points = used });
+            }
+            if (remaining > 0) throw new SecurityFault("points_unavailable", "Tus puntos disponibles cambiaron. Revisa y confirma nuevamente.", 409);
         }
         foreach (var group in lines.GroupBy(line => line.ProductId))
         {
@@ -282,7 +323,38 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
             order.PaymentMode, order.PaymentReference,
             new(order.PaymentStatus, order.PreparationUserId, order.PreparationUserName, order.PreparationStartedAtUtc,
                 order.DispatchedAtUtc, order.DeliveredAtUtc, order.DeliveryRecordedAtUtc, order.DeliveryUserName,
-                order.ReceiptReference, order.CarrierConfirmation, order.PointsEnabled, order.RatingEnabled, alert?.Detail), incidents, rating);
+                order.ReceiptReference, order.CarrierConfirmation, order.PointsEnabled, order.RatingEnabled, alert?.Detail), incidents, rating,
+            order.RedeemedPoints, order.RedeemedAmount, order.EarnedPoints, order.PointsExpireAtUtc);
+    }
+
+    public async Task<LoyaltySummaryView> LoyaltyAsync(Actor actor, CancellationToken ct)
+    {
+        var user = await Client(actor, ct);
+        var now = clock.GetUtcNow();
+        var availableLots = await db.LoyaltyPointLots.AsNoTracking()
+            .Where(lot => lot.OwnerUserId == actor.UserId && lot.RemainingPoints > 0 && lot.ExpiresAtUtc > now)
+            .OrderBy(lot => lot.ExpiresAtUtc).ToListAsync(ct);
+        var orders = await db.Orders.AsNoTracking().Where(order => order.OwnerUserId == actor.UserId)
+            .Select(order => new { order.Id, order.Number }).ToDictionaryAsync(order => order.Id, order => order.Number, ct);
+        var movements = new List<LoyaltyMovementView>();
+        var lots = await db.LoyaltyPointLots.AsNoTracking().Where(lot => lot.OwnerUserId == actor.UserId).ToListAsync(ct);
+        foreach (var lot in lots)
+            movements.Add(new LoyaltyMovementView(lot.GrantedAtUtc, "Acumulación", lot.GrantedPoints,
+                decimal.Round(lot.GrantedPoints * ColonesPerPoint, 2), "Puntos acreditados por compra entregada.",
+                orders.GetValueOrDefault(lot.SourceOrderId), lot.ExpiresAtUtc));
+        var redemptions = await db.LoyaltyRedemptions.AsNoTracking().Where(redemption => redemption.OwnerUserId == actor.UserId).ToListAsync(ct);
+        foreach (var redemption in redemptions)
+        {
+            movements.Add(new LoyaltyMovementView(redemption.CreatedAtUtc, "Canje", -redemption.Points, -redemption.Amount,
+                "Canje aplicado en checkout.", orders.GetValueOrDefault(redemption.OrderId)));
+            if (redemption.RefundedAtUtc is not null)
+                movements.Add(new LoyaltyMovementView(redemption.RefundedAtUtc.Value, "Reintegro", redemption.Points, redemption.Amount,
+                    "Canje reintegrado por cancelación del pedido.", orders.GetValueOrDefault(redemption.OrderId)));
+        }
+        movements = movements.OrderByDescending(item => item.OccurredAtUtc).ToList();
+        var availablePoints = availableLots.Sum(lot => lot.RemainingPoints);
+        return new(availablePoints, decimal.Round(availablePoints * ColonesPerPoint, 2),
+            availableLots.Select(lot => (DateTimeOffset?)lot.ExpiresAtUtc).Min(), movements);
     }
 
     public async Task<OrderView?> OwnOrderAsync(Actor actor, string number, CancellationToken ct)
