@@ -66,3 +66,10 @@ public sealed class DeliveryAddressRequest
 
 public sealed record DeliveryAddressView(Guid Id, string Province, string Canton, string District,
     string ExactAddress, string Reference, bool IsDefault, DateTimeOffset CreatedAtUtc);
+
+public sealed class NotificationPreferencesRequest
+{
+    public bool PromoEmailEnabled { get; set; }
+}
+
+public sealed record NotificationPreferencesView(bool PromoEmailEnabled);

@@ -335,4 +335,27 @@ public sealed class CustomerIdentityService(SecurityDbContext db, SqlSecurityTra
         Audit("address_delete", "delivery_addresses", owner, origin, id);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
     }
+
+    public async Task<NotificationPreferencesView> NotificationPreferencesAsync(Actor actor, CancellationToken ct)
+    {
+        var owner = await RequireClientAsync(actor, ct);
+        return new(owner.PromoEmailEnabled);
+    }
+
+    public async Task<NotificationPreferencesView> SaveNotificationPreferencesAsync(Actor actor,
+        NotificationPreferencesRequest request, RequestOrigin origin, CancellationToken ct)
+    {
+        await using var tx = await transactions.BeginAsync([SqlSecurityTransaction.User(actor.UserId)], ct);
+        var owner = await RequireClientAsync(actor, ct);
+        if (owner.PromoEmailEnabled != request.PromoEmailEnabled)
+        {
+            owner.PromoEmailEnabled = request.PromoEmailEnabled;
+            owner.UpdatedAtUtc = Now;
+            owner.Revision = Guid.NewGuid();
+            Audit("customer_notification_preferences", "users", owner, origin, owner.Id);
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+        return new(owner.PromoEmailEnabled);
+    }
 }
