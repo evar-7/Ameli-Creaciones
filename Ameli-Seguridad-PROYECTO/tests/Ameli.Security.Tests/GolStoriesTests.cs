@@ -254,6 +254,66 @@ public sealed class GolStoriesTests(SecurityFixture fixture) : IClassFixture<Sec
     }
 
     [Fact]
+    public async Task GOL011_EditWithoutSizesPreservesPublishedPresentationAndCartCompatibility()
+    {
+        var id = await Product();
+        using var admin = fixture.Http(await fixture.Login("admin@ameli.test"));
+        var edit = (await admin.GetFromJsonAsync<ProductEditView>($"/api/v1/admin/catalog/products/{id}"))!;
+        using var presentationSaved = await admin.PutAsJsonAsync($"/api/v1/assistant/admin/products/{id}", new ProductPresentationRequest
+        {
+            Sku = "AML-GOL011-KEEP",
+            Material = "Algodón orgánico",
+            CareInstructions = "Lavar a mano en frío.",
+            FitNotes = "Ajuste regular.",
+            Colors = ["Azul", "Gris"],
+            GarmentType = "Suéter",
+            Style = "Clásico",
+            UnitPrice = edit.Product.UnitPrice,
+            StockQuantity = edit.Product.StockQuantity,
+            IsActive = edit.Product.IsActive,
+            Sizes = [new ProductSizeRequest { Name = "S", MinHeightCm = 20, MaxHeightCm = 40, MinWeightKg = 2, MaxWeightKg = 10, Equivalent = "S-Canino" }]
+        });
+        Assert.Equal(HttpStatusCode.OK, presentationSaved.StatusCode);
+
+        edit = (await admin.GetFromJsonAsync<ProductEditView>($"/api/v1/admin/catalog/products/{id}"))!;
+        using var updated = await admin.PutAsJsonAsync($"/api/v1/admin/catalog/products/{id}", new
+        {
+            name = edit.Product.Name + " edición sin tallas",
+            description = "Actualización comercial sin bloque de tallas",
+            categoryId = edit.Product.CategoryId,
+            supplierId = edit.Product.SupplierId,
+            species = edit.Product.Species,
+            material = edit.Product.Material,
+            icon = edit.Product.Icon,
+            unitPrice = edit.Product.UnitPrice + 100,
+            unitCost = edit.UnitCost,
+            minimumStock = edit.MinimumStock,
+            stockQuantity = edit.Product.StockQuantity,
+            isActive = edit.Product.IsActive,
+            revision = edit.Revision
+        });
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        var persisted = (await updated.Content.ReadFromJsonAsync<ProductEditView>())!;
+        Assert.Single(persisted.Sizes);
+        Assert.Equal("S", persisted.Sizes.Single().Name);
+
+        var published = (await admin.GetFromJsonAsync<StoreProductView>($"/api/v1/assistant/admin/products/{id}"))!;
+        Assert.Equal("Lavar a mano en frío.", published.CareInstructions);
+        Assert.Contains("Azul", published.Colors);
+        Assert.Single(published.Sizes);
+        Assert.Equal("S", published.Sizes.Single().Name);
+
+        using var client = fixture.Http(await fixture.Login());
+        var add = await client.PostAsJsonAsync("/api/v1/assistant/cart", new AddCartRequest
+        {
+            RequestId = Guid.NewGuid(),
+            ProductId = id,
+            Size = "S"
+        });
+        Assert.Equal(HttpStatusCode.OK, add.StatusCode);
+    }
+
+    [Fact]
     public async Task GOL011_InvalidStaleAndUnauthorizedEditsPreserveTheProduct()
     {
         var id = await Product();

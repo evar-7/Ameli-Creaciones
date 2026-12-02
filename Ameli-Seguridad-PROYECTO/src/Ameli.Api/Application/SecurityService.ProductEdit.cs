@@ -66,7 +66,7 @@ public sealed partial class SecurityService
                 errors["SupplierId"] = ["Selecciona un proveedor válido."];
             if (decimal.Round(request.UnitPrice, 2) != request.UnitPrice) errors["UnitPrice"] = ["Usa un máximo de 2 decimales."];
             if (decimal.Round(request.UnitCost, 2) != request.UnitCost) errors["UnitCost"] = ["Usa un máximo de 2 decimales."];
-            var requestedSizes = ProductSizeValidation.Validate(request.Sizes, errors);
+            var requestedSizes = request.Sizes is null ? null : ProductSizeValidation.Validate(request.Sizes, errors);
             (byte[] bytes, string contentType)? image = null;
             if (request.ImageFileName is not null || request.ImageBase64Data is not null)
             {
@@ -78,9 +78,9 @@ public sealed partial class SecurityService
 
             var oldSizes = await db.ProductSizes.Where(item => item.ProductId == id).OrderBy(item => item.Name).ToListAsync(ct);
             var beforeSizes = oldSizes.Select(item => new ProductSizeView(item.Name, item.MinHeightCm, item.MaxHeightCm, item.MinWeightKg, item.MaxWeightKg, item.Equivalent)).ToArray();
-            var afterSizes = requestedSizes.Select(item => new ProductSizeView(item.Name.Trim(), item.MinHeightCm, item.MaxHeightCm, item.MinWeightKg, item.MaxWeightKg, item.Equivalent?.Trim() ?? ""))
+            var afterSizes = requestedSizes?.Select(item => new ProductSizeView(item.Name.Trim(), item.MinHeightCm, item.MaxHeightCm, item.MinWeightKg, item.MaxWeightKg, item.Equivalent?.Trim() ?? ""))
                 .OrderBy(item => item.Name).ToArray();
-            var sizesChanged = !beforeSizes.SequenceEqual(afterSizes);
+            var sizesChanged = afterSizes is not null && !beforeSizes.SequenceEqual(afterSizes);
             var before = ProductChangeSnapshot(product, beforeSizes);
             product.Name = name;
             product.NormalizedName = NormalizeName(name);
@@ -114,7 +114,7 @@ public sealed partial class SecurityService
             {
                 db.ProductSizes.RemoveRange(oldSizes);
                 await db.SaveChangesAsync(ct);
-                db.ProductSizes.AddRange(afterSizes.Select(item => new ProductSizeRule
+                db.ProductSizes.AddRange(afterSizes!.Select(item => new ProductSizeRule
                 {
                     ProductId = id, Name = item.Name, MinHeightCm = item.MinHeightCm, MaxHeightCm = item.MaxHeightCm,
                     MinWeightKg = item.MinWeightKg, MaxWeightKg = item.MaxWeightKg, Equivalent = item.Equivalent
@@ -122,7 +122,7 @@ public sealed partial class SecurityService
             }
             var audit = CatalogAudit("catalog_product_update", "base_products", admin, actor, id, origin);
             audit.BeforeJson = before;
-            audit.AfterJson = ProductChangeSnapshot(product, afterSizes);
+            audit.AfterJson = ProductChangeSnapshot(product, afterSizes ?? beforeSizes);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return await ProductEditViewAsync(product, ct);
