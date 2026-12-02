@@ -74,4 +74,12 @@ public sealed class CustomerController(CustomerIdentityService service) : Contro
         try { await service.DeleteAddressAsync(Actor, id, Origin, ct); return NoContent(); }
         catch (SecurityFault fault) { return StatusCode(fault.Status, fault.ToError()); }
     }
+
+    [HttpGet("notification-preferences")]
+    public Task<ActionResult<NotificationPreferencesView>> NotificationPreferences(CancellationToken ct) =>
+        Respond(() => service.NotificationPreferencesAsync(Actor, ct));
+
+    [HttpPut("notification-preferences")]
+    public Task<ActionResult<NotificationPreferencesView>> SaveNotificationPreferences(NotificationPreferencesRequest request, CancellationToken ct) =>
+        Respond(() => service.SaveNotificationPreferencesAsync(Actor, request, Origin, ct));
 }

@@ -25,6 +25,7 @@ public sealed class AppUser
     public DateTimeOffset? LastLoginUtc { get; set; }
     public int SecurityVersion { get; set; } = 1;
     public DateTimeOffset CreatedAtUtc { get; set; }
+    public bool PromoEmailEnabled { get; set; } = true;
 }
 public sealed class AuthSession
 {

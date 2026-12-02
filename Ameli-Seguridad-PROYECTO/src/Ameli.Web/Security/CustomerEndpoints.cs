@@ -66,6 +66,10 @@ public static class CustomerEndpoints
             await api.SendAsync<object>(HttpMethod.Delete, $"customer/addresses/{id}", ct: ctx.RequestAborted);
             return Results.NoContent();
         });
+        group.MapGet("/notification-preferences", (SecurityApiClient api, HttpContext ctx) =>
+            api.SendAsync<NotificationPreferencesView>(HttpMethod.Get, "customer/notification-preferences", ct: ctx.RequestAborted));
+        group.MapPut("/notification-preferences", (NotificationPreferencesRequest request, SecurityApiClient api, HttpContext ctx) =>
+            api.SendAsync<NotificationPreferencesView>(HttpMethod.Put, "customer/notification-preferences", request, ctx.RequestAborted));
     }
 
     private static async ValueTask<object?> ValidateForm(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
