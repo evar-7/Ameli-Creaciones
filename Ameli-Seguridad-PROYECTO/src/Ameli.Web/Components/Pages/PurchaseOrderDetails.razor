@@ -1,0 +1,18 @@
+@page "/administracion/compras/{Id:guid}"
+@attribute [Authorize(Roles = Roles.Administrator)]
+<PageTitle>Detalle de compra | Ameli</PageTitle>
+<PageHeading Eyebrow="Administración · Compras" Title="Detalle de la orden de compra" Description="La orden conserva sus contactos, productos y costos históricos." />
+<p><a href="/administracion/compras">← Volver a compras</a></p>
+<div id="supply-root" data-page="purchase-detail" data-id="@Id">
+    <div id="purchase-detail-feedback" class="feedback oculto" role="alert" tabindex="-1"></div>
+    <section id="purchase-details" class="panel"><p>Consultando orden…</p></section>
+    <section id="purchase-cancel-panel" class="panel oculto">
+        <h2>Cancelar orden en proceso</h2>
+        <form id="purchase-cancel" class="formulario-apilado" novalidate>
+            <AntiforgeryToken /><label>Motivo<textarea name="Reason" required maxlength="500" rows="2"></textarea><small class="field-error" data-error="Reason"></small></label>
+            <label class="supply-check"><input name="Confirmed" type="checkbox" required /> Confirmo la cancelación. Se conserva el historial de la orden.</label><small class="field-error" data-error="Confirmed"></small><small class="field-error" data-error="Revision"></small>
+            <button type="submit" class="boton secundario">Cancelar orden</button>
+        </form>
+    </section>
+</div>
+@code { [Parameter] public Guid Id { get; set; } }

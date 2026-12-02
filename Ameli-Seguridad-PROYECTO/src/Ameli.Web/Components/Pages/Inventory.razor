@@ -1,0 +1,46 @@
+@page "/administracion/inventario"
+@attribute [Authorize(Roles = Roles.Administrator)]
+<PageTitle>Inventario y demanda | Ameli</PageTitle>
+<PageHeading Eyebrow="Administración · Inventario" Title="Existencias y predicción de demanda" Description="Consulta disponibilidad, reservas y movimientos. Registra ajustes justificados y planifica reposiciones." />
+<div id="supply-root" data-page="inventory">
+    <form id="supply-token" class="oculto"><AntiforgeryToken /></form>
+    <div id="inventory-feedback" class="feedback oculto" role="status" tabindex="-1"></div>
+    <form id="inventory-filters" class="panel supply-grid">
+        <label>SKU<input name="Sku" type="search" maxlength="40" /></label>
+        <label>Categoría<select name="CategoryId"><option value="">Todas</option></select></label>
+        <label>Proveedor<select name="SupplierId"><option value="">Todos</option></select></label>
+        <label>Nivel de stock<select name="StockLevel"><option value="">Todos</option><option value="out">Agotado</option><option value="low">Bajo mínimo</option><option value="normal">Disponible</option><option value="overstock">Sobreinventario</option></select></label>
+        <label>Estado<select name="IsActive"><option value="">Activos e inactivos</option><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
+        <div class="grupo-botones"><button type="submit" class="boton primario">Buscar</button><button id="inventory-clear" type="button" class="boton secundario">Limpiar</button></div>
+    </form>
+    <section id="inventory-results" class="panel" aria-live="polite"><p>Consultando existencias…</p></section>
+    <section id="inventory-adjustment-panel" class="panel oculto">
+        <h2>Ajustar existencias</h2>
+        <p>Confirma la diferencia con un conteo físico, devolución o merma. Las salidas usan solo el saldo disponible y conservan las reservas.</p>
+        <form id="inventory-adjustment" class="formulario-apilado" novalidate>
+            <div id="adjustment-feedback" class="feedback oculto" role="alert" tabindex="-1"></div>
+            <fieldset id="adjustment-fields" class="supply-fieldset">
+                <div class="supply-grid">
+                    <label>SKU<input name="Sku" readonly required /><small class="field-error" data-error="Sku"></small></label>
+                    <label>Tipo<select name="Type" required><option value="">Seleccionar</option><option>Entrada</option><option>Salida</option></select><small class="field-error" data-error="Type"></small></label>
+                    <label>Cantidad entera<input name="Quantity" type="number" min="1" max="100000" step="1" required /><small class="field-error" data-error="Quantity"></small></label>
+                </div>
+                <label>Motivo<input name="Reason" required maxlength="500" /><small class="field-error" data-error="Reason"></small></label>
+                <label>Observación<textarea name="Observation" required maxlength="1000" rows="2"></textarea><small class="field-error" data-error="Observation"></small></label>
+                <label class="supply-check"><input name="Confirmed" type="checkbox" required /> Confirmo la diferencia comprobada y este ajuste.</label><small class="field-error" data-error="Confirmed"></small>
+            </fieldset>
+            <small class="field-error" data-error="Revision"></small>
+            <button type="submit" class="boton primario">Confirmar ajuste</button>
+        </form>
+    </section>
+    <section id="inventory-forecast-panel" class="panel oculto">
+        <h2>Predicción de demanda</h2>
+        <form id="inventory-forecast" class="supply-grid">
+            <label>Producto<input id="forecast-product-name" readonly /></label>
+            <label>Horizonte<select name="HorizonDays"><option value="7">7 días</option><option value="30">30 días</option><option value="90">90 días</option></select></label>
+            <button type="submit" class="boton primario">Calcular / Actualizar</button>
+        </form>
+        <div id="forecast-feedback" class="feedback oculto" role="status" tabindex="-1"></div><div id="forecast-results" aria-live="polite"></div>
+    </section>
+    <section id="inventory-movements" class="panel oculto" aria-live="polite"></section>
+</div>

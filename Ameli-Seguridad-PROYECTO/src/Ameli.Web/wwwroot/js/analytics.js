@@ -105,10 +105,12 @@ document.addEventListener("DOMContentLoaded", () => {
           button.disabled = true;
           try {
             const result = await (await request("/account/analytics/purchase-drafts", "POST", { snapshotId: data.snapshotId, productId: r.productId, reviewAcknowledged: review.checked })).json();
-            action.replaceChildren(element("p", `${result.status}: ${result.quantity} unidades. Referencia: ${result.id}`, "analytics-good"));
+            action.replaceChildren(element("p", `${result.status}: ${result.quantity} unidades. Referencia: ${result.id}`, "analytics-good"), inventoryLink);
           } catch (error) { show(error.message); button.disabled = r.requiresHumanReview && !review.checked; }
         }); action.append(button);
       } else action.textContent = r.risk === "Óptimo" ? "Sin orden necesaria" : r.risk === "Exceso" ? "Revisar rotación; sin reposición" : "Amplía el periodo y revisa los datos";
+      const inventoryLink = element("a", "Ver existencias y demanda", "boton claro");
+      inventoryLink.href = "/administracion/inventario?sku=" + encodeURIComponent(r.sku); action.append(inventoryLink);
       return [`${r.sku} · ${r.name}`, element("strong", r.risk, r.risk === "Óptimo" ? "analytics-good" : ""), `${number(r.stock)} / ${number(r.minimumStock)}`, r.estimatedDemand == null ? `Sin base · ${r.observedDays} días completos` : `${number(r.estimatedDemand)} unidades / ${r.horizonDays} días`, confidence, `${r.suggestedDate} · ${number(r.suggestedQuantity)} unidades`, action];
     }));
     document.getElementById("analytics-methodology").textContent = data.methodology;

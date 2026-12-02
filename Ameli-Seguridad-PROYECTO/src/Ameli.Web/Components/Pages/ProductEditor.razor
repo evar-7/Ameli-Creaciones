@@ -17,7 +17,7 @@
             <label>Material<input name="Material" maxlength="80" /><small class="field-error" data-error="Material"></small></label>
             <label>Especie<select name="Species"><option>Perro</option><option>Gato</option><option>Todos</option></select><small class="field-error" data-error="Species"></small></label>
             <label>Stock mínimo<input name="MinimumStock" type="number" min="0" step="1" required /><small class="field-error" data-error="MinimumStock"></small></label>
-            <label>Existencias<input name="StockQuantity" type="number" min="0" step="1" required /><small class="field-error" data-error="StockQuantity"></small></label>
+            <label>Stock disponible<input name="StockQuantity" type="number" min="0" step="1" required readonly /><small>Registra los ajustes con motivo y observación en <a href="/administracion/inventario">Inventario</a>.</small><small class="field-error" data-error="StockQuantity"></small></label>
         </div>
         <label>Descripción<textarea name="Description" rows="3" maxlength="1000"></textarea><small class="field-error" data-error="Description"></small></label>
         <label class="identity-check"><input name="IsActive" type="checkbox" disabled /> Producto activo (usa la sección Disponibilidad para cambiarlo)</label>

@@ -169,6 +169,7 @@ public sealed partial class SecurityDbContext(DbContextOptions<SecurityDbContext
         ConfigureAssistant(b);
         ConfigureFulfillment(b);
         ConfigureAnalytics(b);
+        ConfigureSupply(b);
         foreach (var entity in b.Model.GetEntityTypes())
             foreach (var property in entity.GetProperties())
                 property.SetColumnName(System.Text.RegularExpressions.Regex.Replace(property.Name,

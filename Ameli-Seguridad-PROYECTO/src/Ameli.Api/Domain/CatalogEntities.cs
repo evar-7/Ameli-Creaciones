@@ -14,6 +14,8 @@ public sealed class ProductCategory
 
 public sealed class Supplier
 {
+    public Guid Revision { get; set; } = Guid.NewGuid();
+    public string Address { get; set; } = "";
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = "";
     public string NormalizedName { get; set; } = "";
@@ -29,6 +31,7 @@ public sealed class Supplier
 
 public sealed class BaseProduct
 {
+    public DateTimeOffset? LastInventoryMovementAtUtc { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Sku { get; set; } = "AML-" + Guid.NewGuid().ToString("N").ToUpperInvariant();
     public string CareInstructions { get; set; } = "";

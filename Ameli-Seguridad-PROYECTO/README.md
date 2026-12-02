@@ -1,5 +1,7 @@
 # Ameli Creaciones · Seguridad, gestión interna y auditoría
 
+**Actualización GOL-019 a GOL-024 (01/12/2026):** edición y disponibilidad de proveedores, inventario disponible/reservado, ajustes justificados con historial, predicción de 7/30/90 días y órdenes de compra en Borrador con copias históricas. Consulta [GOL-019-020-021-022-023-024.md](GOL-019-020-021-022-023-024.md). El menú administrador incluye **Inventario y demanda** y **Órdenes de compra**.
+
 **Actualización IAR-005 y ABI-001 a ABI-006 (01/12/2026):** alternativas seguras ante fallas de IA y módulo de ventas/análisis con actualización automática, filtros, comportamiento de compra, tendencias por especie, inventario con revisión humana y exportación XLSX/PDF. Abre [IAR-005_ABI-001-006.md](IAR-005_ABI-001-006.md) para configurar el proveedor externo, actualizar la base y revisar los 21 escenarios. El menú administrador incluye **Ventas y análisis**.
 
 **Actualización GOL-006, GOL-007, GOL-008, GOL-012, GOL-015 y GOL-016 (18/11/2026):** responsables y reservas, verificación de empaque, despacho y entrega, incidencias, edición y disponibilidad de categorías y productos. Consulta [GOL-006-007-008-012-015-016.md](GOL-006-007-008-012-015-016.md) para actualizar la base y probarlo sobre la solución original.

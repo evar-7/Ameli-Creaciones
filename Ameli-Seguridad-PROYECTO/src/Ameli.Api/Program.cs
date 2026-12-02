@@ -60,6 +60,9 @@ builder.Services.AddOptions<AnalyticsOptions>().Bind(builder.Configuration.GetSe
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<AnalyticsSnapshotStore>();
 builder.Services.AddScoped<AnalyticsService>();
+builder.Services.AddScoped<ISupplyTransactions, SupplyTransactions>();
+builder.Services.AddScoped<ISupplyAudit, SupplyAudit>();
+builder.Services.AddScoped<SupplyService>();
 builder.Services.AddSingleton<IAnalyticsReportWriter, AnalyticsReportWriter>();
 builder.Services.AddScoped<AnalyticsExportService>();
 builder.Services.AddScoped<IRecommendationProfileProvider, DbRecommendationProfileProvider>();

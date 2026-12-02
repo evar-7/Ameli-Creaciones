@@ -19,6 +19,7 @@ public sealed class CategoryRequest
 
 public sealed class SupplierRequest
 {
+    [StringLength(500)] public string Address { get; set; } = "";
     [Required(ErrorMessage = "El nombre del proveedor es obligatorio."), StringLength(160, MinimumLength = 2)] public string Name { get; set; } = "";
     [StringLength(160)] public string ContactName { get; set; } = "";
     [Required(ErrorMessage = "El correo del proveedor es obligatorio."), EmailAddress(ErrorMessage = "Escribe un correo válido."), MaxLength(254)] public string Email { get; set; } = "";
@@ -69,7 +70,7 @@ public sealed class BaseProductQuery
 }
 
 public sealed record CategoryView(Guid Id, string Name, string Description, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, Guid Revision = default);
-public sealed record SupplierView(Guid Id, string Name, string ContactName, string Email, string Phone, string Notes, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
+public sealed record SupplierView(Guid Id, string Name, string ContactName, string Email, string Phone, string Notes, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc, string Address = "", Guid Revision = default);
 public sealed record BaseProductView(Guid Id, string Name, string Description, Guid CategoryId, string CategoryName, Guid SupplierId, string SupplierName, string Species, string Material, string Icon, decimal UnitPrice, int StockQuantity, bool IsActive, DateTimeOffset CreatedAtUtc, DateTimeOffset UpdatedAtUtc);
 public sealed record LookupItem(Guid Id, string Name, bool IsActive);
 
