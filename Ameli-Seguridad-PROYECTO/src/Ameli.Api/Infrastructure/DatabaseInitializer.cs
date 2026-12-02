@@ -38,10 +38,15 @@ public static class DatabaseInitializer
             await AddUser("logistica@ameli.test", "Logística de pruebas", Roles.Logistics, demoPassword);
             await AddUser("admin2@ameli.test", "Segundo administrador", Roles.Administrator, demoPassword);
         }
-        if (environment.IsDevelopment() && config.GetValue<bool>("Bootstrap:CreateDemoCatalog"))
+        if ((environment.IsDevelopment() || environment.IsEnvironment("Staging")) && config.GetValue<bool>("Bootstrap:CreateDemoUsers"))
+        {
+            var demoPassword = config["Bootstrap:DemoPassword"] ?? "";
+            await AddUser("cliente@ameli.test", "Cliente de pruebas", Roles.Client, demoPassword);
+            await AddUser("logistica@ameli.test", "Logística de pruebas", Roles.Logistics, demoPassword);
+            await AddUser("admin2@ameli.test", "Segundo administrador", Roles.Administrator, demoPassword);
+        }
+        if ((environment.IsDevelopment() || environment.IsEnvironment("Staging")) && config.GetValue<bool>("Bootstrap:CreateDemoCatalog"))
             await SeedDemoCatalogAsync();
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
 
         async Task AddUser(string accountEmail, string name, string role, string accountPassword)
         {
