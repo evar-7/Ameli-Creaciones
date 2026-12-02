@@ -1,0 +1,18 @@
+.analytics-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:1rem;align-items:end}
+.analytics-filters label,.analytics-toolbar label{display:flex;flex-direction:column;gap:.4rem;font-weight:600}
+.analytics-filters input,.analytics-filters select,.analytics-toolbar select{font:inherit;padding:.6rem;border:1px solid #d5cadd;border-radius:8px;background:#fff;min-width:0;max-width:100%}
+.analytics-filters .analytics-check{flex-direction:row;align-items:center;padding:.6rem 0}
+.analytics-toolbar{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;margin:1.5rem 0}
+.analytics-toolbar>p{flex:1 1 260px}.analytics-note{color:#5d5269;font-size:.9rem;line-height:1.6}
+.analytics-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem;margin:1rem 0}
+.analytics-kpi{border:1px solid #e5dfec;border-radius:12px;padding:1.2rem;background:#faf8fd;display:flex;flex-direction:column;gap:.5rem}
+.analytics-kpi strong{font-size:1.5rem;color:#4b3266}.analytics-kpi small{color:#62576e}
+.analytics-table-scroll{width:100%;overflow:auto;margin:1rem 0}.analytics-table{width:100%;border-collapse:collapse;font-size:.9rem;text-align:left}
+.analytics-table th,.analytics-table td{padding:.75rem;border-bottom:1px solid #e5dfec;vertical-align:top;min-width:90px}
+.analytics-table th{background:#f3eef9;color:#43314f}.analytics-table td:first-child{overflow-wrap:anywhere;max-width:230px}
+.analytics-table caption{text-align:left;font-weight:600;padding:.75rem 0}.analytics-warning{color:#824413;background:#fff3dd;padding:.5rem;border-radius:5px;display:block;margin:.4rem 0}
+.analytics-good{color:#256144;font-weight:600}.analytics-empty{padding:1.25rem;background:#f8f5fb;border-radius:8px}
+.analytics-table progress{display:block;width:120px;max-width:100%;height:.6rem;margin-top:.4rem;accent-color:#79549d}
+#analytics>.panel{margin-bottom:1.25rem}#analytics button:disabled{opacity:.55;cursor:not-allowed}
+.analytics-review{display:flex;gap:.5rem;min-width:190px;font-size:.8rem;margin-bottom:.7rem}
+@media(max-width:640px){.analytics-toolbar>*{width:100%}.analytics-kpis{grid-template-columns:1fr 1fr}.analytics-kpi strong{font-size:1.2rem}}

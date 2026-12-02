@@ -88,6 +88,7 @@ public sealed class UpdateCartRequest
 }
 public sealed class CheckoutRequest
 {
+    [AllowedValues(SalesChannels.Web, SalesChannels.Android)] public string Channel { get; set; } = SalesChannels.Web;
     public Guid RequestId { get; set; }
     public Guid AddressId { get; set; }
     [MaxLength(64)] public string CartRevision { get; set; } = "";

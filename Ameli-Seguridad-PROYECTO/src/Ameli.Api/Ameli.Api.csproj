@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup><UserSecretsId>ameli-security-api-local</UserSecretsId></PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources/DejaVuSans.ttf" />
     <ProjectReference Include="../Ameli.Contracts/Ameli.Contracts.csproj" />
     <PackageReference Include="BenchmarkDotNet" Version="0.15.2" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.9" />

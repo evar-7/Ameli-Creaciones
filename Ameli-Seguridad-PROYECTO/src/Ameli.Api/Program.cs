@@ -48,6 +48,20 @@ builder.Services.AddOptions<CommerceOptions>().Bind(builder.Configuration.GetSec
         "Los porcentajes de descuento e impuesto deben estar entre 0 y 100.").ValidateOnStart();
 builder.Services.AddScoped<AssistantService>();
 builder.Services.AddScoped<RecommendationService>();
+builder.Services.AddOptions<RecommendationProviderOptions>().Bind(builder.Configuration.GetSection("Recommendations"))
+    .Validate(o => o.Mode is "Local" or "External", "Recommendations:Mode debe ser Local o External.")
+    .Validate(o => o.TimeoutSeconds is >= 1 and <= 15, "El tiempo de espera de IA debe estar entre 1 y 15 segundos.")
+    .Validate(o => o.Mode == "Local" || (Uri.TryCreate(o.Endpoint, UriKind.Absolute, out var uri) && uri.Scheme == "https"),
+        "Configura una URL HTTPS para el proveedor externo de recomendaciones.").ValidateOnStart();
+builder.Services.AddHttpClient<IRecommendationRankingProvider, RecommendationRankingProvider>(c => c.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddOptions<AnalyticsOptions>().Bind(builder.Configuration.GetSection("Analytics"))
+    .Validate(o => o.MinimumTrendSamples >= 2 && o.ForecastHorizonDays is >= 1 and <= 90 && o.AccuracyTargetPercent is > 0 and <= 100,
+        "Revisa las opciones de análisis.").ValidateOnStart();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<AnalyticsSnapshotStore>();
+builder.Services.AddScoped<AnalyticsService>();
+builder.Services.AddSingleton<IAnalyticsReportWriter, AnalyticsReportWriter>();
+builder.Services.AddScoped<AnalyticsExportService>();
 builder.Services.AddScoped<IRecommendationProfileProvider, DbRecommendationProfileProvider>();
 builder.Services.AddSingleton<IProfileRecommendationEngine, ProfileRecommendationEngine>();
 builder.Services.AddSingleton<AuditIntegrity>();

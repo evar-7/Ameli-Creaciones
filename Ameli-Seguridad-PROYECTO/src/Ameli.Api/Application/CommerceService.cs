@@ -208,7 +208,9 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
             OwnerUserId = actor.UserId, CheckoutRequestId = request.RequestId,
             CreatedAtUtc = clock.GetUtcNow(), UpdatedAtUtc = clock.GetUtcNow(),
             DeliverySnapshot = $"{address.Province}, {address.Canton}, {address.District}. {address.ExactAddress}. Referencia: {address.Reference}",
-            Subtotal = cart.Subtotal, Discount = cart.Discount, Tax = cart.Tax, Total = cart.Total
+            Subtotal = cart.Subtotal, Discount = cart.Discount, Tax = cart.Tax, Total = cart.Total,
+            Channel = request.Channel is SalesChannels.Web or SalesChannels.Android ? request.Channel
+                : throw new SecurityFault("invalid_channel", "Selecciona un canal válido.")
         };
         order.Number = "AML-" + order.Id.ToString("N").ToUpperInvariant();
         var items = new List<CustomerOrderItem>();
@@ -220,6 +222,8 @@ public sealed partial class CommerceService(SecurityDbContext db, SqlSecurityTra
             {
                 OrderId = order.Id, ProductId = product.Id, PetId = line.PetId, ProductName = product.Name,
                 Sku = product.Sku, Size = line.Size, Quantity = line.Quantity, ReservedQuantity = line.Quantity, UnitPrice = product.UnitPrice,
+                CategoryId = product.CategoryId, CategoryName = product.CategoryName, Species = pet?.Species ?? product.Species,
+                Material = product.Material, ColorsJson = System.Text.Json.JsonSerializer.Serialize(product.Colors), Style = product.Style,
                 PetSnapshot = pet is null ? "Sin mascota vinculada" : $"{pet.Name}; {pet.Species}; {pet.Breed}; {pet.AgeYears} años; {pet.WeightKg} kg; {pet.HeightCm} cm; Alergias: {(pet.Allergies.Length > 0 ? pet.Allergies : "Sin alergias conocidas")}" 
             });
         }
