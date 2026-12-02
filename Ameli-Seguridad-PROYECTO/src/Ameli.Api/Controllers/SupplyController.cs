@@ -26,6 +26,10 @@ public sealed class SupplyController(SupplyService service) : ControllerBase
     public Task<PurchaseOrderView> Purchase(Guid id, CancellationToken ct) => service.PurchaseAsync(Actor, id, HttpOrigin.Create(HttpContext), ct);
     [HttpPost("purchases")]
     public Task<PurchaseOrderView> Create(PurchaseOrderCreateRequest request, CancellationToken ct) => service.CreatePurchaseAsync(Actor, request, HttpOrigin.Create(HttpContext), ct);
+    [HttpPost("purchases/{id:guid}/approve-send")]
+    public Task<PurchaseOrderView> ApproveSend(Guid id, PurchaseOrderApproveRequest request, CancellationToken ct) => service.ApproveAndSendPurchaseAsync(Actor, id, request, HttpOrigin.Create(HttpContext), ct);
+    [HttpPost("purchases/{id:guid}/receive")]
+    public Task<PurchaseOrderReceptionResult> Receive(Guid id, PurchaseOrderReceiveRequest request, CancellationToken ct) => service.ReceivePurchaseAsync(Actor, id, request, HttpOrigin.Create(HttpContext), ct);
     [HttpPost("purchases/{id:guid}/cancel")]
     public Task<PurchaseOrderView> Cancel(Guid id, PurchaseOrderCancelRequest request, CancellationToken ct) => service.CancelPurchaseAsync(Actor, id, request, HttpOrigin.Create(HttpContext), ct);
 }

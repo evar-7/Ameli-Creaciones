@@ -8,6 +8,7 @@ public sealed partial class SecurityDbContext
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseOrderReception> PurchaseOrderReceptions => Set<PurchaseOrderReception>();
     public DbSet<DemandProjection> DemandProjections => Set<DemandProjection>();
 
     private static void ConfigureSupply(ModelBuilder b)
@@ -35,11 +36,13 @@ public sealed partial class SecurityDbContext
             e.Property(x => x.Fingerprint).HasMaxLength(64).IsUnicode(false);
             e.Property(x => x.SupplierSnapshotJson).HasMaxLength(8000); e.Property(x => x.Status).HasMaxLength(30);
             e.Property(x => x.Total).HasPrecision(18, 2); e.Property(x => x.CreatedByName).HasMaxLength(160);
+            e.Property(x => x.ApprovedByName).HasMaxLength(160);
             e.Property(x => x.CancellationReason).HasMaxLength(500);
             e.HasIndex(x => new { x.CreatedByUserId, x.RequestId }).IsUnique();
             e.HasIndex(x => new { x.SupplierId, x.Status });
             e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<PurchaseOrderLine>(e =>
         {
@@ -50,6 +53,16 @@ public sealed partial class SecurityDbContext
             e.HasIndex(x => new { x.PurchaseOrderId, x.ProductId }).IsUnique();
             e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<BaseProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<PurchaseOrderReception>(e =>
+        {
+            e.ToTable("purchase_order_receptions"); e.HasKey(x => x.Id);
+            e.Property(x => x.SupplierDocument).HasMaxLength(120);
+            e.Property(x => x.RegisteredByName).HasMaxLength(160);
+            e.HasIndex(x => x.SupplierDocument).IsUnique();
+            e.HasIndex(x => new { x.PurchaseOrderId, x.RegisteredAtUtc });
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.RegisteredByUserId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<DemandProjection>(e =>
         {

@@ -77,7 +77,8 @@ public sealed partial class SupplyService
             .Select(l => new PurchaseOrderLineView(l.ProductId, l.Sku, l.ProductName, l.Quantity, l.UnitCost, l.Quantity * l.UnitCost, l.ReceivedQuantity)).ToListAsync(ct);
         // Neither contact details nor product names are resolved from the current catalog.
         return new(order.Id, order.Revision, order.Number, order.Status, order.ExpectedDate, order.Total, supplier,
-            lines, order.CreatedAtUtc, order.CreatedByName, order.UpdatedAtUtc, order.CancellationReason, order.SourceForecastId, order.HumanReviewed);
+            lines, order.CreatedAtUtc, order.CreatedByName, order.UpdatedAtUtc, order.CancellationReason, order.SourceForecastId,
+            order.HumanReviewed, order.ApprovedAtUtc, order.SentAtUtc, order.ApprovedByUserId, order.ApprovedByName);
     }
     public async Task<PurchaseOrderView> PurchaseAsync(Actor actor, Guid id, RequestOrigin origin, CancellationToken ct)
     {
@@ -161,7 +162,8 @@ public sealed partial class SupplyService
             return new PurchaseOrderView(order.Id, order.Revision, order.Number, order.Status, order.ExpectedDate, order.Total,
                 JsonSerializer.Deserialize<PurchaseSupplierSnapshot>(order.SupplierSnapshotJson)!,
                 savedLines.OrderBy(l => l.Sku).Select(l => new PurchaseOrderLineView(l.ProductId, l.Sku, l.ProductName, l.Quantity, l.UnitCost, l.Quantity * l.UnitCost, 0)).ToArray(),
-                order.CreatedAtUtc, order.CreatedByName, order.UpdatedAtUtc, "", order.SourceForecastId, order.HumanReviewed);
+                order.CreatedAtUtc, order.CreatedByName, order.UpdatedAtUtc, "", order.SourceForecastId, order.HumanReviewed,
+                order.ApprovedAtUtc, order.SentAtUtc, order.ApprovedByUserId, order.ApprovedByName);
         }, ct);
     public Task<PurchaseOrderView> CancelPurchaseAsync(Actor actor, Guid id, PurchaseOrderCancelRequest request, RequestOrigin origin, CancellationToken ct) =>
         Change(actor, "purchase_cancel", "purchase_orders", id, origin, async user =>
@@ -177,5 +179,168 @@ public sealed partial class SupplyService
             order.Status = PurchaseOrderStatuses.Cancelled; order.CancellationReason = request.Reason; order.UpdatedAtUtc = Now; order.Revision = Guid.NewGuid();
             Log(actor, user, "purchase_cancel", "purchase_orders", id, origin, before: before, after: Json(new { order.Number, order.Status, order.CancellationReason }));
             return await PurchaseView(order, ct);
+        }, ct);
+    public Task<PurchaseOrderView> ApproveAndSendPurchaseAsync(Actor actor, Guid id, PurchaseOrderApproveRequest request, RequestOrigin origin, CancellationToken ct) =>
+        Change(actor, "purchase_approve_send", "purchase_orders", id, origin, async user =>
+        {
+            var order = await db.PurchaseOrders.SingleOrDefaultAsync(o => o.Id == id, ct)
+                ?? throw new SecurityFault("purchase_not_found", "Orden no encontrada.", 404);
+            if (order.Status == PurchaseOrderStatuses.Cancelled)
+                throw new SecurityFault("purchase_cancelled", "La orden cancelada no se puede aprobar ni enviar.", 409);
+            if (order.Status is PurchaseOrderStatuses.Approved or PurchaseOrderStatuses.PartiallyReceived or PurchaseOrderStatuses.Received)
+                return await PurchaseView(order, ct);
+            if (order.Status != PurchaseOrderStatuses.Draft)
+                throw new SecurityFault("purchase_invalid_state", "Solo las órdenes en Borrador pueden aprobarse y enviarse.", 409);
+
+            Validate(request);
+            if (!request.Confirmed)
+                throw Fields("Confirma la aprobación y envío.", new() { ["Confirmed"] = ["La confirmación es obligatoria."] });
+            Revision(request.Revision, order.Revision);
+
+            var supplier = await db.Suppliers.AsNoTracking().SingleOrDefaultAsync(s => s.Id == order.SupplierId, ct);
+            if (supplier is null || !supplier.IsActive)
+                throw Fields("Selecciona un proveedor activo.", new() { ["SupplierId"] = ["El proveedor no existe o está Inactivo."] }, "supplier_unavailable", 409);
+
+            var lines = await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == order.Id).OrderBy(l => l.Sku).ToListAsync(ct);
+            var errors = new Dictionary<string, string[]>();
+            if (lines.Count == 0)
+                errors["Lines"] = ["Incluye al menos una línea válida antes de aprobar la orden."];
+
+            var productIds = lines.Select(l => l.ProductId).Distinct().ToArray();
+            var products = await db.BaseProducts.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = lines[i];
+                if (line.Quantity < 1) errors[$"Lines[{i}].Quantity"] = ["La cantidad debe ser igual o mayor a 1."];
+                if (line.UnitCost <= 0 || decimal.Round(line.UnitCost, 2) != line.UnitCost)
+                    errors[$"Lines[{i}].UnitCost"] = ["El costo unitario debe ser mayor a cero y con máximo dos decimales."];
+                if (!products.TryGetValue(line.ProductId, out var product) || !product.IsActive)
+                    errors[$"Lines[{i}].ProductId"] = ["El producto está Inactivo o ya no está disponible para compra."];
+            }
+            if (errors.Count > 0) throw Fields("Hay líneas de compra que requieren corrección.", errors, "purchase_invalid_lines", 409);
+
+            var before = Json(new { order.Number, order.Status, order.ApprovedAtUtc, order.SentAtUtc, order.ApprovedByUserId, order.ApprovedByName });
+            order.Status = PurchaseOrderStatuses.Approved;
+            order.ApprovedByUserId = user.Id;
+            order.ApprovedByName = user.Name;
+            order.ApprovedAtUtc = Now;
+            order.SentAtUtc = Now;
+            order.UpdatedAtUtc = Now;
+            order.Revision = Guid.NewGuid();
+            Log(actor, user, "purchase_approve_send", "purchase_orders", id, origin,
+                before: before,
+                after: Json(new { order.Number, order.Status, order.ApprovedByUserId, order.ApprovedByName, order.ApprovedAtUtc, order.SentAtUtc }));
+            return await PurchaseView(order, ct);
+        }, ct);
+
+    public Task<PurchaseOrderReceptionResult> ReceivePurchaseAsync(Actor actor, Guid id, PurchaseOrderReceiveRequest request, RequestOrigin origin, CancellationToken ct) =>
+        Change<PurchaseOrderReceptionResult>(actor, "purchase_receive", "purchase_orders", id, origin, async user =>
+        {
+            request.SupplierDocument = (request.SupplierDocument ?? "").Trim();
+            Validate(request);
+            if (!request.Confirmed)
+                throw Fields("Confirma la recepción.", new() { ["Confirmed"] = ["La confirmación es obligatoria."] });
+            if (request.ReceptionDate > Today)
+                throw Fields("La fecha de recepción no puede ser futura.", new() { ["ReceptionDate"] = ["Ingresa una fecha válida."] });
+
+            var order = await db.PurchaseOrders.SingleOrDefaultAsync(o => o.Id == id, ct)
+                ?? throw new SecurityFault("purchase_not_found", "Orden no encontrada.", 404);
+
+            var normalizedDocument = request.SupplierDocument.ToUpperInvariant();
+            var existingReception = await db.PurchaseOrderReceptions.AsNoTracking().SingleOrDefaultAsync(r => r.SupplierDocument == normalizedDocument, ct);
+            if (existingReception is not null)
+            {
+                var existingOrder = await db.PurchaseOrders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == existingReception.PurchaseOrderId, ct);
+                if (existingReception.PurchaseOrderId != id)
+                    throw Fields("Este documento de proveedor ya existe.", new() { ["SupplierDocument"] = [$"Documento ya registrado en la orden {existingOrder?.Number ?? "desconocida"} el {existingReception.ReceptionDate:yyyy-MM-dd}."] }, "supplier_document_duplicate", 409);
+                var view = await PurchaseView(order, ct);
+                return new PurchaseOrderReceptionResult(view, true, existingReception.SupplierDocument, existingReception.RegisteredAtUtc,
+                    $"Documento ya registrado para esta orden el {existingReception.ReceptionDate:yyyy-MM-dd}. No se duplicaron entradas de inventario.");
+            }
+
+            Revision(request.Revision, order.Revision);
+            if (order.Status == PurchaseOrderStatuses.Cancelled)
+                throw new SecurityFault("purchase_cancelled", "La orden cancelada no se puede recibir.", 409);
+            if (order.Status == PurchaseOrderStatuses.Draft)
+                throw new SecurityFault("purchase_not_approved", "Aprueba y envía la orden antes de registrar la recepción.", 409);
+            if (order.Status == PurchaseOrderStatuses.Received)
+                throw new SecurityFault("purchase_already_received", "La orden ya fue recibida por completo.", 409);
+
+            if (request.Lines is null || request.Lines.Length == 0)
+                throw Fields("Incluye las cantidades recibidas.", new() { ["Lines"] = ["Registra al menos una línea de recepción."] });
+
+            var orderLines = await db.PurchaseOrderLines.Where(l => l.PurchaseOrderId == order.Id).OrderBy(l => l.Sku).ToListAsync(ct);
+            var linesByProduct = request.Lines.Where(l => l?.ProductId.HasValue == true)
+                .GroupBy(l => l.ProductId!.Value)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.QuantityReceived ?? 0));
+
+            var errors = new Dictionary<string, string[]>();
+            var lineIndex = request.Lines.Select((line, index) => new { line, index }).Where(x => x.line?.ProductId.HasValue == true)
+                .GroupBy(x => x.line!.ProductId!.Value).ToDictionary(g => g.Key, g => g.First().index);
+            var hasReceipt = false;
+            foreach (var line in orderLines)
+            {
+                var received = linesByProduct.GetValueOrDefault(line.ProductId);
+                if (received < 0)
+                    errors[$"Lines[{lineIndex.GetValueOrDefault(line.ProductId, 0)}].QuantityReceived"] = ["La cantidad recibida no puede ser negativa."];
+                var pending = line.Quantity - line.ReceivedQuantity;
+                if (received > pending)
+                    errors[$"Lines[{lineIndex.GetValueOrDefault(line.ProductId, 0)}].QuantityReceived"] = ["La cantidad supera las unidades pendientes. Corrige la línea o solicita autorización administrativa."];
+                if (received > 0) hasReceipt = true;
+            }
+            foreach (var requestLine in request.Lines.Select((line, index) => new { line, index }))
+            {
+                if (requestLine.line is null) continue;
+                foreach (var error in ValidationErrors(requestLine.line, $"Lines[{requestLine.index}].")) errors[error.Key] = error.Value;
+                if (requestLine.line.ProductId.HasValue && orderLines.All(l => l.ProductId != requestLine.line.ProductId.Value))
+                    errors[$"Lines[{requestLine.index}].ProductId"] = ["La línea no pertenece a esta orden de compra."];
+            }
+            if (!hasReceipt)
+                errors["Lines"] = ["Registra una cantidad recibida mayor a cero en al menos una línea."];
+            if (errors.Count > 0) throw Fields("Hay líneas de recepción que requieren corrección.", errors, "purchase_receipt_invalid", 409);
+
+            var products = await db.BaseProducts.Where(p => orderLines.Select(l => l.ProductId).Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+            var before = Json(new { order.Number, order.Status, Lines = orderLines.Select(l => new { l.ProductId, l.Quantity, l.ReceivedQuantity }) });
+            foreach (var line in orderLines)
+            {
+                var received = linesByProduct.GetValueOrDefault(line.ProductId);
+                if (received <= 0) continue;
+                line.ReceivedQuantity += received;
+                products[line.ProductId].StockQuantity += received;
+            }
+            order.Status = orderLines.All(l => l.ReceivedQuantity >= l.Quantity)
+                ? PurchaseOrderStatuses.Received
+                : PurchaseOrderStatuses.PartiallyReceived;
+            order.UpdatedAtUtc = Now;
+            order.Revision = Guid.NewGuid();
+
+            db.PurchaseOrderReceptions.Add(new PurchaseOrderReception
+            {
+                PurchaseOrderId = order.Id,
+                SupplierDocument = normalizedDocument,
+                ReceptionDate = request.ReceptionDate!.Value,
+                RegisteredAtUtc = Now,
+                RegisteredByUserId = user.Id,
+                RegisteredByName = user.Name
+            });
+
+            Log(actor, user, "purchase_receive", "purchase_orders", order.Id, origin,
+                before: before,
+                after: Json(new
+                {
+                    order.Number,
+                    order.Status,
+                    request.ReceptionDate,
+                    SupplierDocument = normalizedDocument,
+                    Lines = orderLines.Select(l => new { l.ProductId, l.Quantity, l.ReceivedQuantity })
+                }));
+            var supplier = JsonSerializer.Deserialize<PurchaseSupplierSnapshot>(order.SupplierSnapshotJson)
+                ?? throw new InvalidOperationException("La copia histórica del proveedor está incompleta.");
+            var result = new PurchaseOrderView(order.Id, order.Revision, order.Number, order.Status, order.ExpectedDate, order.Total,
+                supplier,
+                orderLines.OrderBy(l => l.Sku).Select(l => new PurchaseOrderLineView(l.ProductId, l.Sku, l.ProductName, l.Quantity, l.UnitCost, l.Quantity * l.UnitCost, l.ReceivedQuantity)).ToArray(),
+                order.CreatedAtUtc, order.CreatedByName, order.UpdatedAtUtc, order.CancellationReason, order.SourceForecastId,
+                order.HumanReviewed, order.ApprovedAtUtc, order.SentAtUtc, order.ApprovedByUserId, order.ApprovedByName);
+            return new PurchaseOrderReceptionResult(result, false, normalizedDocument, Now, "Recepción registrada y existencias actualizadas.");
         }, ct);
 }

@@ -48,7 +48,6 @@ builder.Services.AddOptions<CommerceOptions>().Bind(builder.Configuration.GetSec
         "Los porcentajes de descuento e impuesto deben estar entre 0 y 100.").ValidateOnStart();
 builder.Services.AddScoped<AssistantService>();
 builder.Services.AddScoped<RecommendationService>();
-<<<<<<< HEAD
 builder.Services.AddOptions<RecommendationProviderOptions>().Bind(builder.Configuration.GetSection("Recommendations"))
     .Validate(o => o.Mode is "Local" or "External", "Recommendations:Mode debe ser Local o External.")
     .Validate(o => o.TimeoutSeconds is >= 1 and <= 15, "El tiempo de espera de IA debe estar entre 1 y 15 segundos.")
@@ -66,9 +65,7 @@ builder.Services.AddScoped<ISupplyAudit, SupplyAudit>();
 builder.Services.AddScoped<SupplyService>();
 builder.Services.AddSingleton<IAnalyticsReportWriter, AnalyticsReportWriter>();
 builder.Services.AddScoped<AnalyticsExportService>();
-=======
 builder.Services.AddScoped<RecommendationPerformanceService>();
->>>>>>> b89fb30 (fix(sprint3): corregir GOL-011, completar panel admin de rendimiento y limpiar artefactos)
 builder.Services.AddScoped<IRecommendationProfileProvider, DbRecommendationProfileProvider>();
 builder.Services.AddSingleton<IProfileRecommendationEngine, ProfileRecommendationEngine>();
 builder.Services.AddSingleton<AuditIntegrity>();

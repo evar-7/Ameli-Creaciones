@@ -1545,6 +1545,20 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("approved_at_utc");
+
+                    b.Property<string>("ApprovedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)")
+                        .HasColumnName("approved_by_name");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("approved_by_user_id");
+
                     b.Property<string>("CancellationReason")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -1596,6 +1610,10 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("revision");
 
+                    b.Property<DateTimeOffset?>("SentAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("sent_at_utc");
+
                     b.Property<Guid?>("SourceForecastId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("source_forecast_id");
@@ -1626,6 +1644,8 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnName("updated_at_utc");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
 
                     b.HasIndex("Number")
                         .IsUnique();
@@ -1689,6 +1709,53 @@ namespace Ameli.Api.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_purchase_lines_quantities", "[quantity] > 0 AND [unit_cost] >= 0 AND [received_quantity] >= 0 AND [received_quantity] <= [quantity]");
                         });
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.PurchaseOrderReception", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<DateOnly>("ReceptionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("reception_date");
+
+                    b.Property<DateTimeOffset>("RegisteredAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("registered_at_utc");
+
+                    b.Property<string>("RegisteredByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)")
+                        .HasColumnName("registered_by_name");
+
+                    b.Property<Guid>("RegisteredByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("registered_by_user_id");
+
+                    b.Property<string>("SupplierDocument")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("supplier_document");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegisteredByUserId");
+
+                    b.HasIndex("SupplierDocument")
+                        .IsUnique();
+
+                    b.HasIndex("PurchaseOrderId", "RegisteredAtUtc");
+
+                    b.ToTable("purchase_order_receptions", (string)null);
                 });
 
             modelBuilder.Entity("Ameli.Api.Domain.PurchaseRating", b =>
@@ -2344,6 +2411,11 @@ namespace Ameli.Api.Infrastructure.Migrations
                 {
                     b.HasOne("Ameli.Api.Domain.AppUser", null)
                         .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -2366,6 +2438,21 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.HasOne("Ameli.Api.Domain.PurchaseOrder", null)
                         .WithMany()
                         .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.PurchaseOrderReception", b =>
+                {
+                    b.HasOne("Ameli.Api.Domain.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RegisteredByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

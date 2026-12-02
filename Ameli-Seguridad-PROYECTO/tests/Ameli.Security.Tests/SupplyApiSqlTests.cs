@@ -75,6 +75,120 @@ public sealed class SupplyApiSqlTests(SecurityFixture fixture) : IClassFixture<S
         Assert.Equal(1, await fixture.Db(db => db.InventoryMovements.CountAsync(m => m.RequestId == body.RequestId)));
     }
     [Fact]
+    public async Task GOL025_SqlApproveAndSendUpdatesStatusAndIsIdempotent()
+    {
+        var product = await Seed(); using var http = fixture.Http(await fixture.Login("admin@ameli.test"));
+        var create = new PurchaseOrderCreateRequest { RequestId = Guid.NewGuid(), SupplierId = product.SupplierId,
+            ExpectedDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime).AddDays(2),
+            Lines = [new() { ProductId = product.Id, Quantity = 2, UnitCost = 500 }] };
+        var created = (await (await http.PostAsJsonAsync(Supply + "purchases", create)).Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+
+        var approve = await http.PostAsJsonAsync(Supply + $"purchases/{created.Id}/approve-send", new PurchaseOrderApproveRequest { Revision = created.Revision, Confirmed = true });
+        Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
+        var first = (await approve.Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+        Assert.Equal(PurchaseOrderStatuses.Approved, first.Status); Assert.NotNull(first.ApprovedAtUtc); Assert.NotNull(first.SentAtUtc);
+
+        var retry = await http.PostAsJsonAsync(Supply + $"purchases/{created.Id}/approve-send", new PurchaseOrderApproveRequest { Revision = Guid.NewGuid(), Confirmed = false });
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        var second = (await retry.Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+        Assert.Equal(first.ApprovedAtUtc, second.ApprovedAtUtc); Assert.Equal(first.SentAtUtc, second.SentAtUtc);
+    }
+    [Fact]
+    public async Task GOL025_SqlInactiveProductLineBlocksApprovalWithLineError()
+    {
+        var product = await Seed(); using var http = fixture.Http(await fixture.Login("admin@ameli.test"));
+        var create = new PurchaseOrderCreateRequest { RequestId = Guid.NewGuid(), SupplierId = product.SupplierId,
+            ExpectedDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime).AddDays(3),
+            Lines = [new() { ProductId = product.Id, Quantity = 2, UnitCost = 500 }] };
+        var created = (await (await http.PostAsJsonAsync(Supply + "purchases", create)).Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+        await fixture.Db(async db =>
+        {
+            var row = await db.BaseProducts.SingleAsync(p => p.Id == product.Id);
+            row.IsActive = false;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        var response = await http.PostAsJsonAsync(Supply + $"purchases/{created.Id}/approve-send", new PurchaseOrderApproveRequest { Revision = created.Revision, Confirmed = true });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var error = (await response.Content.ReadFromJsonAsync<ApiError>())!;
+        Assert.Contains("Lines[0].ProductId", error.Errors!.Keys);
+    }
+    [Fact]
+    public async Task GOL026_SqlReceptionUpdatesStockAndSupportsPartialAndComplete()
+    {
+        var product = await Seed(); using var http = fixture.Http(await fixture.Login("admin@ameli.test"));
+        var create = new PurchaseOrderCreateRequest { RequestId = Guid.NewGuid(), SupplierId = product.SupplierId,
+            ExpectedDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime).AddDays(2),
+            Lines = [new() { ProductId = product.Id, Quantity = 3, UnitCost = 500 }] };
+        var created = (await (await http.PostAsJsonAsync(Supply + "purchases", create)).Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+        var approved = (await (await http.PostAsJsonAsync(Supply + $"purchases/{created.Id}/approve-send", new PurchaseOrderApproveRequest { Revision = created.Revision, Confirmed = true })).Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+
+        var partial = await http.PostAsJsonAsync(Supply + $"purchases/{approved.Id}/receive", new PurchaseOrderReceiveRequest
+        {
+            Revision = approved.Revision,
+            SupplierDocument = "FAC-026-PART",
+            ReceptionDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime),
+            Confirmed = true,
+            Lines = [new() { ProductId = product.Id, QuantityReceived = 1 }]
+        });
+        if (partial.StatusCode != HttpStatusCode.OK)
+            throw new Xunit.Sdk.XunitException("Respuesta inesperada en recepción parcial: " + await partial.Content.ReadAsStringAsync());
+        var partialResult = (await partial.Content.ReadFromJsonAsync<PurchaseOrderReceptionResult>())!;
+        Assert.Equal(PurchaseOrderStatuses.PartiallyReceived, partialResult.Order.Status);
+
+        var complete = await http.PostAsJsonAsync(Supply + $"purchases/{approved.Id}/receive", new PurchaseOrderReceiveRequest
+        {
+            Revision = partialResult.Order.Revision,
+            SupplierDocument = "FAC-026-COMP",
+            ReceptionDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime),
+            Confirmed = true,
+            Lines = [new() { ProductId = product.Id, QuantityReceived = 2 }]
+        });
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+        var completeResult = (await complete.Content.ReadFromJsonAsync<PurchaseOrderReceptionResult>())!;
+        Assert.Equal(PurchaseOrderStatuses.Received, completeResult.Order.Status);
+        Assert.Equal(15, await fixture.Db(db => db.BaseProducts.Where(p => p.Id == product.Id).Select(p => p.StockQuantity).SingleAsync()));
+    }
+    [Fact]
+    public async Task GOL026_SqlDuplicateReceiptDocumentPreventsInventoryDuplication()
+    {
+        var product = await Seed(); using var http = fixture.Http(await fixture.Login("admin@ameli.test"));
+        async Task<PurchaseOrderView> NewApproved()
+        {
+            var create = new PurchaseOrderCreateRequest { RequestId = Guid.NewGuid(), SupplierId = product.SupplierId,
+                ExpectedDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime).AddDays(2),
+                Lines = [new() { ProductId = product.Id, Quantity = 1, UnitCost = 500 }] };
+            var created = (await (await http.PostAsJsonAsync(Supply + "purchases", create)).Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+            return (await (await http.PostAsJsonAsync(Supply + $"purchases/{created.Id}/approve-send", new PurchaseOrderApproveRequest { Revision = created.Revision, Confirmed = true })).Content.ReadFromJsonAsync<PurchaseOrderView>())!;
+        }
+
+        var first = await NewApproved();
+        var firstReceive = await http.PostAsJsonAsync(Supply + $"purchases/{first.Id}/receive", new PurchaseOrderReceiveRequest
+        {
+            Revision = first.Revision,
+            SupplierDocument = "FAC-026-DUP",
+            ReceptionDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime),
+            Confirmed = true,
+            Lines = [new() { ProductId = product.Id, QuantityReceived = 1 }]
+        });
+        if (firstReceive.StatusCode != HttpStatusCode.OK)
+            throw new Xunit.Sdk.XunitException("Respuesta inesperada en primera recepción: " + await firstReceive.Content.ReadAsStringAsync());
+        var stockAfterFirst = await fixture.Db(db => db.BaseProducts.Where(p => p.Id == product.Id).Select(p => p.StockQuantity).SingleAsync());
+
+        var second = await NewApproved();
+        var duplicate = await http.PostAsJsonAsync(Supply + $"purchases/{second.Id}/receive", new PurchaseOrderReceiveRequest
+        {
+            Revision = second.Revision,
+            SupplierDocument = "FAC-026-DUP",
+            ReceptionDate = DateOnly.FromDateTime(fixture.Clock.GetUtcNow().ToOffset(AnalyticsService.BusinessOffset).DateTime),
+            Confirmed = true,
+            Lines = [new() { ProductId = product.Id, QuantityReceived = 1 }]
+        });
+        Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+        Assert.Equal(stockAfterFirst, await fixture.Db(db => db.BaseProducts.Where(p => p.Id == product.Id).Select(p => p.StockQuantity).SingleAsync()));
+    }
+    [Fact]
     public async Task GOL019_SqlUnauthorizedApiAccessIsDeniedAndRecorded()
     {
         var product = await Seed(); using var http = fixture.Http(await fixture.Login("logistica@ameli.test"));

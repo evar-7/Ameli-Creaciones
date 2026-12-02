@@ -94,7 +94,8 @@ public sealed record PurchaseOrderLineView(Guid ProductId, string Sku, string Na
 public sealed record PurchaseOrderView(Guid Id, Guid Revision, string Number, string Status, DateOnly ExpectedDate,
     decimal Total, PurchaseSupplierSnapshot Supplier, IReadOnlyList<PurchaseOrderLineView> Lines,
     DateTimeOffset CreatedAtUtc, string CreatedByName, DateTimeOffset UpdatedAtUtc, string CancellationReason,
-    Guid? SourceForecastId, bool HumanReviewed);
+    Guid? SourceForecastId, bool HumanReviewed, DateTimeOffset? ApprovedAtUtc = null,
+    DateTimeOffset? SentAtUtc = null, Guid? ApprovedByUserId = null, string ApprovedByName = "");
 public sealed class PurchaseOrderQuery
 {
     [MaxLength(50)] public string? Search { get; set; }
@@ -109,6 +110,26 @@ public sealed class PurchaseOrderCancelRequest
     [Required, MaxLength(500)] public string Reason { get; set; } = "";
     public bool Confirmed { get; set; }
 }
+public sealed class PurchaseOrderApproveRequest
+{
+    [Required] public Guid? Revision { get; set; }
+    public bool Confirmed { get; set; }
+}
+public sealed class PurchaseOrderReceiveLineRequest
+{
+    [Required] public Guid? ProductId { get; set; }
+    [Required, Range(0, 100000)] public int? QuantityReceived { get; set; }
+}
+public sealed class PurchaseOrderReceiveRequest
+{
+    [Required] public Guid? Revision { get; set; }
+    [Required, MaxLength(120)] public string SupplierDocument { get; set; } = "";
+    [Required] public DateOnly? ReceptionDate { get; set; }
+    public PurchaseOrderReceiveLineRequest[] Lines { get; set; } = [];
+    public bool Confirmed { get; set; }
+}
+public sealed record PurchaseOrderReceptionResult(PurchaseOrderView Order, bool IsDuplicateDocument,
+    string SupplierDocument, DateTimeOffset? RegisteredAtUtc, string Message);
 public sealed record PurchaseProductOption(Guid Id, Guid SupplierId, string Sku, string Name, decimal UnitCost, int AvailableStock);
 public sealed record PurchaseOrderOptions(IReadOnlyList<SupplierView> Suppliers, IReadOnlyList<PurchaseProductOption> Products,
     DateOnly Today, DemandForecastView? Forecast);

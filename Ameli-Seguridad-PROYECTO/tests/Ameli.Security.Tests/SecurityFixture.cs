@@ -73,6 +73,7 @@ public sealed class SecurityFixture : IAsyncLifetime
         {
             await db.CartLines.ExecuteDeleteAsync(); await db.CartOperations.ExecuteDeleteAsync();
             await db.InventoryPurchaseDrafts.ExecuteDeleteAsync(); await db.RecommendationObservations.ExecuteDeleteAsync();
+            await db.PurchaseOrderReceptions.ExecuteDeleteAsync();
             await db.PurchaseOrderLines.ExecuteDeleteAsync(); await db.PurchaseOrders.ExecuteDeleteAsync();
             await db.DemandProjections.ExecuteDeleteAsync(); await db.InventoryMovements.ExecuteDeleteAsync();
             await db.PurchaseRatings.ExecuteDeleteAsync(); await db.OrderIncidents.ExecuteDeleteAsync(); await db.InventoryAlerts.ExecuteDeleteAsync();

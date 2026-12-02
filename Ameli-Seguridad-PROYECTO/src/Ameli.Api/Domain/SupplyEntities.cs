@@ -35,6 +35,10 @@ public sealed class PurchaseOrder
     public decimal Total { get; set; }
     public Guid CreatedByUserId { get; set; }
     public string CreatedByName { get; set; } = "";
+    public Guid? ApprovedByUserId { get; set; }
+    public string ApprovedByName { get; set; } = "";
+    public DateTimeOffset? ApprovedAtUtc { get; set; }
+    public DateTimeOffset? SentAtUtc { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
     public string CancellationReason { get; set; } = "";
@@ -51,6 +55,16 @@ public sealed class PurchaseOrderLine
     public int Quantity { get; set; }
     public decimal UnitCost { get; set; }
     public int ReceivedQuantity { get; set; }
+}
+public sealed class PurchaseOrderReception
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PurchaseOrderId { get; set; }
+    public string SupplierDocument { get; set; } = "";
+    public DateOnly ReceptionDate { get; set; }
+    public DateTimeOffset RegisteredAtUtc { get; set; }
+    public Guid RegisteredByUserId { get; set; }
+    public string RegisteredByName { get; set; } = "";
 }
 public sealed class DemandProjection
 {
