@@ -1,0 +1,15 @@
+@page "/administracion/motor-ia"
+@attribute [Authorize(Roles = Roles.Administrator)]
+
+<PageTitle>Motor IA | Ameli</PageTitle>
+<PageHeading Eyebrow="Administración · Recomendaciones" Title="Rendimiento del motor" Description="Evaluación operativa de latencia y memoria del motor determinístico por reglas." />
+
+<div id="recommendation-performance" class="panel">
+    <div class="management-toolbar">
+        <span>Mide desempeño con datos activos y perfil de respaldo cuando no hay mascotas disponibles.</span>
+        <button id="recommendation-performance-refresh" class="boton primario" type="button">↻ Ejecutar evaluación</button>
+    </div>
+    <div id="recommendation-performance-message" class="feedback oculto" role="status" tabindex="-1"></div>
+    <section id="recommendation-performance-kpis" class="management-toolbar"></section>
+    <section id="recommendation-performance-details" class="panel"></section>
+</div>

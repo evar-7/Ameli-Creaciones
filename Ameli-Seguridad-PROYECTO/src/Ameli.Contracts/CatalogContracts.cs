@@ -79,7 +79,7 @@ public sealed class ProductUpdateRequest : BaseProductRequest
     [Required] public Guid? Revision { get; set; }
     [Range(0.0, 99999999.99)] public decimal UnitCost { get; set; }
     [Range(0, 100000)] public int MinimumStock { get; set; }
-    public ProductSizeRequest[] Sizes { get; set; } = [];
+    public ProductSizeRequest[]? Sizes { get; set; }
     public string? ImageFileName { get; set; }
     public string? ImageBase64Data { get; set; }
 }

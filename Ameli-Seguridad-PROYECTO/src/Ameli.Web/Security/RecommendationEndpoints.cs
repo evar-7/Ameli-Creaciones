@@ -27,5 +27,9 @@ public static class RecommendationEndpoints
             Results.Ok(await api.SendAsync<RecommendationExplanationView>(HttpMethod.Get, "customer/recommendations/explanation" + context.Request.QueryString, ct: context.RequestAborted)));
         group.MapPost("/feedback", async (RecommendationFeedbackRequest request, SecurityApiClient api, CancellationToken ct) =>
             Results.Ok(await api.SendAsync<RecommendationFeedbackView>(HttpMethod.Post, "customer/recommendations/feedback", request, ct)));
+
+        var admin = app.MapGroup("/account/recommendations/admin").RequireAuthorization(p => p.RequireRole(Roles.Administrator));
+        admin.MapGet("/performance", (SecurityApiClient api, CancellationToken ct) =>
+            api.SendAsync<RecommendationPerformanceView>(HttpMethod.Get, "admin/recommendations/performance", ct: ct));
     }
 }

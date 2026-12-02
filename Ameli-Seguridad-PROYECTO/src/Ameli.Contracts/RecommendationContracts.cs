@@ -60,3 +60,8 @@ public sealed class RecommendationFeedbackRequest
 
 public sealed record RecommendationFeedbackView(Guid PetId, Guid ProductId, string Value, string ReasonCode,
     string ReasonText, DateTimeOffset UpdatedAtUtc, bool ReplacedExisting);
+
+public sealed record RecommendationPerformanceView(string Status, string Message, string RulesVersion,
+    DateTimeOffset MeasuredAtUtc, int Iterations, int CandidateCount, int RecommendedCount,
+    decimal AverageLatencyMs, decimal P95LatencyMs, decimal MaximumLatencyMs,
+    long AllocatedBytes, bool UsedFallbackProfile, string ProfileSummary);
