@@ -1711,6 +1711,53 @@ namespace Ameli.Api.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Ameli.Api.Domain.PurchaseOrderReception", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("purchase_order_id");
+
+                    b.Property<DateOnly>("ReceptionDate")
+                        .HasColumnType("date")
+                        .HasColumnName("reception_date");
+
+                    b.Property<DateTimeOffset>("RegisteredAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("registered_at_utc");
+
+                    b.Property<string>("RegisteredByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)")
+                        .HasColumnName("registered_by_name");
+
+                    b.Property<Guid>("RegisteredByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("registered_by_user_id");
+
+                    b.Property<string>("SupplierDocument")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)")
+                        .HasColumnName("supplier_document");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegisteredByUserId");
+
+                    b.HasIndex("SupplierDocument")
+                        .IsUnique();
+
+                    b.HasIndex("PurchaseOrderId", "RegisteredAtUtc");
+
+                    b.ToTable("purchase_order_receptions", (string)null);
+                });
+
             modelBuilder.Entity("Ameli.Api.Domain.PurchaseRating", b =>
                 {
                     b.Property<Guid>("OrderId")
@@ -2391,6 +2438,21 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.HasOne("Ameli.Api.Domain.PurchaseOrder", null)
                         .WithMany()
                         .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.PurchaseOrderReception", b =>
+                {
+                    b.HasOne("Ameli.Api.Domain.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RegisteredByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

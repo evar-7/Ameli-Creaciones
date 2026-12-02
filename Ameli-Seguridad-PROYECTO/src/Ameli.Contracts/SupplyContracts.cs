@@ -115,6 +115,21 @@ public sealed class PurchaseOrderApproveRequest
     [Required] public Guid? Revision { get; set; }
     public bool Confirmed { get; set; }
 }
+public sealed class PurchaseOrderReceiveLineRequest
+{
+    [Required] public Guid? ProductId { get; set; }
+    [Required, Range(0, 100000)] public int? QuantityReceived { get; set; }
+}
+public sealed class PurchaseOrderReceiveRequest
+{
+    [Required] public Guid? Revision { get; set; }
+    [Required, MaxLength(120)] public string SupplierDocument { get; set; } = "";
+    [Required] public DateOnly? ReceptionDate { get; set; }
+    public PurchaseOrderReceiveLineRequest[] Lines { get; set; } = [];
+    public bool Confirmed { get; set; }
+}
+public sealed record PurchaseOrderReceptionResult(PurchaseOrderView Order, bool IsDuplicateDocument,
+    string SupplierDocument, DateTimeOffset? RegisteredAtUtc, string Message);
 public sealed record PurchaseProductOption(Guid Id, Guid SupplierId, string Sku, string Name, decimal UnitCost, int AvailableStock);
 public sealed record PurchaseOrderOptions(IReadOnlyList<SupplierView> Suppliers, IReadOnlyList<PurchaseProductOption> Products,
     DateOnly Today, DemandForecastView? Forecast);

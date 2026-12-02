@@ -8,6 +8,7 @@ public sealed partial class SecurityDbContext
     public DbSet<InventoryMovement> InventoryMovements => Set<InventoryMovement>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseOrderReception> PurchaseOrderReceptions => Set<PurchaseOrderReception>();
     public DbSet<DemandProjection> DemandProjections => Set<DemandProjection>();
 
     private static void ConfigureSupply(ModelBuilder b)
@@ -52,6 +53,16 @@ public sealed partial class SecurityDbContext
             e.HasIndex(x => new { x.PurchaseOrderId, x.ProductId }).IsUnique();
             e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<BaseProduct>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<PurchaseOrderReception>(e =>
+        {
+            e.ToTable("purchase_order_receptions"); e.HasKey(x => x.Id);
+            e.Property(x => x.SupplierDocument).HasMaxLength(120);
+            e.Property(x => x.RegisteredByName).HasMaxLength(160);
+            e.HasIndex(x => x.SupplierDocument).IsUnique();
+            e.HasIndex(x => new { x.PurchaseOrderId, x.RegisteredAtUtc });
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.RegisteredByUserId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<DemandProjection>(e =>
         {

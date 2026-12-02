@@ -16,6 +16,28 @@
             <button type="submit" class="boton primario">Aprobar y enviar</button>
         </form>
     </section>
+    <section id="purchase-receive-panel" class="panel oculto">
+        <h2>Registrar recepción de proveedor</h2>
+        <form id="purchase-receive" class="formulario-apilado" novalidate>
+            <AntiforgeryToken />
+            <div class="supply-grid">
+                <label>Documento del proveedor
+                    <input name="SupplierDocument" required maxlength="120" />
+                    <small class="field-error" data-error="SupplierDocument"></small>
+                </label>
+                <label>Fecha de recepción
+                    <input name="ReceptionDate" type="date" required />
+                    <small class="field-error" data-error="ReceptionDate"></small>
+                </label>
+            </div>
+            <section id="purchase-receive-lines"></section>
+            <small class="field-error" data-error="Lines"></small>
+            <small class="field-error" data-error="Revision"></small>
+            <label class="supply-check"><input name="Confirmed" type="checkbox" required /> Confirmo las cantidades recibidas y el documento del proveedor.</label>
+            <small class="field-error" data-error="Confirmed"></small>
+            <button type="submit" class="boton primario">Registrar recepción</button>
+        </form>
+    </section>
     <section id="purchase-cancel-panel" class="panel oculto">
         <h2>Cancelar orden en proceso</h2>
         <form id="purchase-cancel" class="formulario-apilado" novalidate>

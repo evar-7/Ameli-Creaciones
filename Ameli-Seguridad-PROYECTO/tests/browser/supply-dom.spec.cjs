@@ -96,3 +96,21 @@ test("GOL025: draft approval sends confirmation and renders approved state", asy
   const h = await setup("PurchaseOrderDetails", call => json(call.method === "POST" ? { ...purchase(), status: "Aprobada", approvedAtUtc: "2026-12-01T19:00:00Z", sentAtUtc: "2026-12-01T19:00:00Z", approvedByName: "Administradora" } : purchase()));
   try { await wait(() => h.d.getElementById("purchase-details").textContent.includes("OC-UNICA")); h.submit("purchase-approve"); assert.equal(h.calls.length, 1); h.input("purchase-approve", "Confirmed").checked = true; h.submit("purchase-approve"); await wait(() => h.d.getElementById("purchase-details").textContent.includes("Aprobada")); const call = h.calls.at(-1); assert.equal(call.url.endsWith("/approve-send"), true); assert.equal(call.body.revision, "purchase-revision"); assert.equal(call.body.confirmed, true); assert.match(h.d.getElementById("purchase-details").textContent, /Aprobada y enviada por/); assert.equal(h.d.getElementById("purchase-approve-panel").classList.contains("oculto"), true); } finally { h.dom.window.close(); }
 });
+test("GOL026: receive form sends supplier document and quantities, then updates state", async () => {
+  const approved = { ...purchase(), status: "Aprobada" };
+  const received = { ...approved, status: "Recibida", lines: [{ ...approved.lines[0], receivedQuantity: 3 }] };
+  const h = await setup("PurchaseOrderDetails", call => json(call.method === "POST" ? { order: received, isDuplicateDocument: false, supplierDocument: "FAC-001", message: "Recepción registrada." } : approved));
+  try {
+    await wait(() => h.d.getElementById("purchase-details").textContent.includes("OC-UNICA"));
+    h.input("purchase-receive", "SupplierDocument").value = "FAC-001";
+    h.input("purchase-receive", "ReceptionDate").value = "2026-12-01";
+    h.input("purchase-receive", "Confirmed").checked = true;
+    h.submit("purchase-receive");
+    await wait(() => h.d.getElementById("purchase-details").textContent.includes("Recibida"));
+    const call = h.calls.at(-1);
+    assert.equal(call.url.endsWith("/receive"), true);
+    assert.equal(call.body.supplierDocument, "FAC-001");
+    assert.equal(call.body.lines[0].quantityReceived, 3);
+    assert.equal(h.d.getElementById("purchase-receive-panel").classList.contains("oculto"), true);
+  } finally { h.dom.window.close(); }
+});

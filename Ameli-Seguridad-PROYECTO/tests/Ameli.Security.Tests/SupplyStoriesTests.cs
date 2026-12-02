@@ -45,6 +45,14 @@ public sealed class SupplyStoriesTests : IAsyncLifetime
     private PurchaseOrderCreateRequest Purchase(Guid? forecast = null) => new() { RequestId = Guid.NewGuid(), SupplierId = supplier.Id,
         ExpectedDate = Today.AddDays(5), Lines = [new() { ProductId = product.Id, Quantity = 3, UnitCost = 1234.56m }], SourceForecastId = forecast };
     private static PurchaseOrderApproveRequest Approve(Guid revision) => new() { Revision = revision, Confirmed = true };
+    private PurchaseOrderReceiveRequest Receive(Guid revision, int quantity = 3, string document = "FAC-001") => new()
+    {
+        Revision = revision,
+        SupplierDocument = document,
+        ReceptionDate = Today,
+        Confirmed = true,
+        Lines = [new() { ProductId = product.Id, QuantityReceived = quantity }]
+    };
     private InventoryAdjustmentRequest Adjustment(string type = "Salida", int quantity = 2) => new()
     { RequestId = Guid.NewGuid(), Sku = product.Sku, Revision = product.Revision, Type = type, Quantity = quantity, Reason = "Conteo físico", Observation = "Diferencia verificada en bodega", Confirmed = true };
     private async Task<int> Stock() => await db.BaseProducts.AsNoTracking().Where(p => p.Id == product.Id).Select(p => p.StockQuantity).SingleAsync();
@@ -365,5 +373,56 @@ public sealed class SupplyStoriesTests : IAsyncLifetime
         var persisted = await db.PurchaseOrders.AsNoTracking().SingleAsync(o => o.Id == created.Id);
         Assert.Equal(PurchaseOrderStatuses.Draft, persisted.Status);
         Assert.Contains(audit.Events, e => e.Action == "supply_access_denied" && e.Outcome == "Rechazado");
+    }
+    [Fact]
+    public async Task GOL026_FullReceptionMovesStockAndMarksOrderAsReceived()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var approved = await Service.ApproveAndSendPurchaseAsync(admin, created.Id, Approve(created.Revision), Origin, default);
+        var before = await Stock();
+        var result = await Service.ReceivePurchaseAsync(admin, approved.Id, Receive(approved.Revision), Origin, default);
+        Assert.False(result.IsDuplicateDocument);
+        Assert.Equal(PurchaseOrderStatuses.Received, result.Order.Status);
+        Assert.Equal(before + 3, await Stock());
+        Assert.Equal(3, Assert.Single(result.Order.Lines).ReceivedQuantity);
+    }
+    [Fact]
+    public async Task GOL026_PartialReceptionKeepsPendingAndSetsPartiallyReceived()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var approved = await Service.ApproveAndSendPurchaseAsync(admin, created.Id, Approve(created.Revision), Origin, default);
+        var result = await Service.ReceivePurchaseAsync(admin, approved.Id, Receive(approved.Revision, quantity: 1), Origin, default);
+        Assert.Equal(PurchaseOrderStatuses.PartiallyReceived, result.Order.Status);
+        Assert.Equal(1, Assert.Single(result.Order.Lines).ReceivedQuantity);
+    }
+    [Fact]
+    public async Task GOL026_OverPendingQuantityIsRejectedWithLineError()
+    {
+        var created = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        var approved = await Service.ApproveAndSendPurchaseAsync(admin, created.Id, Approve(created.Revision), Origin, default);
+        var ex = await Assert.ThrowsAsync<SecurityFault>(() => Service.ReceivePurchaseAsync(admin, approved.Id, Receive(approved.Revision, quantity: 4), Origin, default));
+        Assert.Equal("purchase_receipt_invalid", ex.Code);
+        Assert.Contains("Lines[0].QuantityReceived", ex.Errors!.Keys);
+        var persisted = await db.PurchaseOrders.AsNoTracking().SingleAsync(o => o.Id == approved.Id);
+        Assert.Equal(PurchaseOrderStatuses.Approved, persisted.Status);
+    }
+    [Fact]
+    public async Task GOL026_DuplicateSupplierDocumentReturnsExistingReceptionWithoutStockChange()
+    {
+        var firstOrder = await Service.CreatePurchaseAsync(admin, Purchase(), Origin, default);
+        firstOrder = await Service.ApproveAndSendPurchaseAsync(admin, firstOrder.Id, Approve(firstOrder.Revision), Origin, default);
+        var firstReception = await Service.ReceivePurchaseAsync(admin, firstOrder.Id, Receive(firstOrder.Revision, document: "FAC-DUP"), Origin, default);
+        var stockAfterFirst = await Stock();
+
+        var secondRequest = Purchase(); secondRequest.RequestId = Guid.NewGuid();
+        var secondOrder = await Service.CreatePurchaseAsync(admin, secondRequest, Origin, default);
+        secondOrder = await Service.ApproveAndSendPurchaseAsync(admin, secondOrder.Id, Approve(secondOrder.Revision), Origin, default);
+        var ex = await Assert.ThrowsAsync<SecurityFault>(() => Service.ReceivePurchaseAsync(admin, secondOrder.Id, Receive(secondOrder.Revision, quantity: 1, document: "FAC-DUP"), Origin, default));
+        Assert.Equal("supplier_document_duplicate", ex.Code);
+        Assert.Equal(stockAfterFirst, await Stock());
+
+        var retry = await Service.ReceivePurchaseAsync(admin, firstOrder.Id, Receive(firstReception.Order.Revision, quantity: 3, document: "FAC-DUP"), Origin, default);
+        Assert.True(retry.IsDuplicateDocument);
+        Assert.Equal(stockAfterFirst, await Stock());
     }
 }
