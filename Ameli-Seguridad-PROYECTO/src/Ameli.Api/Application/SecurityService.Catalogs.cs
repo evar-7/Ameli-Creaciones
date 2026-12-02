@@ -12,10 +12,10 @@ public sealed partial class SecurityService
     private const string CatalogModule = "Catálogos base";
     private static string NormalizeName(string value) => value.Trim().ToUpperInvariant();
     private static string Snapshot(ProductCategory category) => JsonSerializer.Serialize(new { category.Name, category.Description, category.IsActive });
-    private static string Snapshot(Supplier supplier) => JsonSerializer.Serialize(new { supplier.Name, supplier.ContactName, supplier.Email, supplier.Phone, supplier.Notes, supplier.IsActive });
+    private static string Snapshot(Supplier supplier) => JsonSerializer.Serialize(new { supplier.Name, supplier.ContactName, supplier.Email, supplier.Phone, supplier.Address, supplier.Notes, supplier.IsActive });
     private static string Snapshot(BaseProduct product) => JsonSerializer.Serialize(new { product.Name, product.Description, product.CategoryId, product.SupplierId, product.Species, product.Material, product.Icon, product.UnitPrice, product.StockQuantity, product.IsActive });
     private static CategoryView View(ProductCategory category) => new(category.Id, category.Name, category.Description, category.IsActive, category.CreatedAtUtc, category.UpdatedAtUtc, category.Revision);
-    private static SupplierView View(Supplier supplier) => new(supplier.Id, supplier.Name, supplier.ContactName, supplier.Email, supplier.Phone, supplier.Notes, supplier.IsActive, supplier.CreatedAtUtc, supplier.UpdatedAtUtc);
+    private static SupplierView View(Supplier supplier) => new(supplier.Id, supplier.Name, supplier.ContactName, supplier.Email, supplier.Phone, supplier.Notes, supplier.IsActive, supplier.CreatedAtUtc, supplier.UpdatedAtUtc, supplier.Address, supplier.Revision);
     private static BaseProductView View(BaseProduct product, string categoryName, string supplierName) => new(product.Id, product.Name, product.Description, product.CategoryId, categoryName, product.SupplierId, supplierName, product.Species, product.Material, product.Icon, product.UnitPrice, product.StockQuantity, product.IsActive, product.CreatedAtUtc, product.UpdatedAtUtc);
     private static void Clean(CategoryRequest request)
     {
@@ -26,6 +26,7 @@ public sealed partial class SecurityService
     {
         request.Name = request.Name?.Trim() ?? "";
         request.ContactName = request.ContactName?.Trim() ?? "";
+        request.Address = request.Address?.Trim() ?? "";
         request.Email = request.Email?.Trim() ?? "";
         request.Phone = request.Phone?.Trim() ?? "";
         request.Notes = request.Notes?.Trim() ?? "";
@@ -137,7 +138,7 @@ public sealed partial class SecurityService
                 if (duplicate.NormalizedEmail == normalizedEmail) errors["Email"] = ["Ese correo ya está registrado."];
                 throw new SecurityFault("duplicate_supplier", "Ese proveedor ya está registrado.", 409) { ExistingId = duplicate.Id, Errors = errors };
             }
-            var supplier = new Supplier { Name = request.Name, NormalizedName = normalizedName, ContactName = request.ContactName, Email = request.Email, NormalizedEmail = normalizedEmail, Phone = request.Phone, Notes = request.Notes, IsActive = request.IsActive!.Value, CreatedAtUtc = Now, UpdatedAtUtc = Now };
+            var supplier = new Supplier { Name = request.Name, NormalizedName = normalizedName, ContactName = request.ContactName, Email = request.Email, NormalizedEmail = normalizedEmail, Phone = request.Phone, Address = request.Address, Notes = request.Notes, IsActive = request.IsActive!.Value, CreatedAtUtc = Now, UpdatedAtUtc = Now };
             db.Suppliers.Add(supplier);
             CatalogAudit("catalog_supplier_create", "suppliers", admin, actor, supplier.Id, origin).AfterJson = Snapshot(supplier);
             await db.SaveChangesAsync(ct);

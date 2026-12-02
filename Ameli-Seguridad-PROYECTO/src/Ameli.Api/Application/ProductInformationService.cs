@@ -102,6 +102,9 @@ public sealed class ProductInformationService(SecurityDbContext db, SqlSecurityT
         if (errors.Count > 0) throw new SecurityFault("invalid_fields", "Revisa los datos del producto.") { Errors = errors };
         if (await db.BaseProducts.AnyAsync(p => p.Id != id && p.Sku == sku, ct)) throw new SecurityFault("duplicate_sku", "Ese SKU ya está utilizado.", 409) { Errors = new() { ["Sku"] = ["SKU ya utilizado."] } };
         var product = await db.BaseProducts.SingleOrDefaultAsync(p => p.Id == id, ct) ?? throw new SecurityFault("product_not_found", "Producto no encontrado.", 404);
+        if (request.StockQuantity != product.StockQuantity)
+            throw new SecurityFault("inventory_adjustment_required", "Registra los cambios de existencias desde Inventario con su motivo y observación.")
+                { Errors = new() { ["StockQuantity"] = ["Usa Ajustar existencias desde Inventario."] } };
         if (request.IsActive != product.IsActive)
             throw new SecurityFault("availability_action_required", "Usa Desactivar o Reactivar desde Editar producto para cambiar la disponibilidad.")
                 { Errors = new() { ["IsActive"] = ["Cambia el estado desde Editar producto."] } };

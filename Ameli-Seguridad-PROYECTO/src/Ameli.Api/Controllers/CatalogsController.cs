@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ameli.Api.Controllers;
 
 [ApiController, Route("api/v1/admin/catalog"), Authorize(Roles = Roles.Administrator)]
-public sealed class CatalogsController(SecurityService service, ProductInformationService products) : ControllerBase
+public sealed class CatalogsController(SecurityService service, ProductInformationService products, SupplyService supply) : ControllerBase
 {
     private Actor Actor => new(Guid.Parse(User.FindFirstValue("sub")!), Guid.Parse(User.FindFirstValue("sid")!));
 
@@ -28,6 +28,13 @@ public sealed class CatalogsController(SecurityService service, ProductInformati
 
     [HttpPost("suppliers")]
     public Task<SupplierView> CreateSupplier(SupplierRequest request, CancellationToken ct) => service.CreateSupplierAsync(Actor, request, HttpOrigin.Create(HttpContext), ct);
+
+    [HttpGet("suppliers/{id:guid}")]
+    public Task<SupplierEditView> Supplier(Guid id, CancellationToken ct) => supply.SupplierAsync(Actor, id, HttpOrigin.Create(HttpContext), ct);
+    [HttpPut("suppliers/{id:guid}")]
+    public Task<SupplierEditView> UpdateSupplier(Guid id, SupplierUpdateRequest request, CancellationToken ct) => supply.UpdateSupplierAsync(Actor, id, request, HttpOrigin.Create(HttpContext), ct);
+    [HttpPut("suppliers/{id:guid}/availability")]
+    public Task<SupplierEditView> SupplierAvailability(Guid id, SupplierAvailabilityRequest request, CancellationToken ct) => supply.SupplierAvailabilityAsync(Actor, id, request, HttpOrigin.Create(HttpContext), ct);
 
     [HttpGet("products")]
     public Task<PagedResult<BaseProductView>> Products([FromQuery] BaseProductQuery query, CancellationToken ct) => service.BaseProductsAsync(Actor, query, ct);

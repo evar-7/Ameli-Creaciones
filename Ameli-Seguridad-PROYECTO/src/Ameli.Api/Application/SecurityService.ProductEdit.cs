@@ -46,6 +46,9 @@ public sealed partial class SecurityService
         try
         {
             ValidateInput(request);
+            if (request.StockQuantity != product.StockQuantity)
+                throw new SecurityFault("inventory_adjustment_required", "Registra los cambios de existencias desde Inventario con su motivo y observación.")
+                    { Errors = new() { ["StockQuantity"] = ["Usa Ajustar existencias para conservar la justificación y el saldo del movimiento."] } };
             if (request.IsActive != product.IsActive)
                 throw new SecurityFault("availability_action_required", "Usa Desactivar o Reactivar para cambiar la disponibilidad.")
                     { Errors = new() { ["IsActive"] = ["El cambio de estado requiere su acción y confirmación propias."] } };

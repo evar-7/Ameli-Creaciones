@@ -1,0 +1,14 @@
+@page "/administracion/compras"
+@attribute [Authorize(Roles = Roles.Administrator)]
+<PageTitle>Órdenes de compra | Ameli</PageTitle>
+<PageHeading Eyebrow="Administración · Compras" Title="Órdenes de compra" Description="Consulta borradores y órdenes históricas con los datos del proveedor conservados al crearlas." />
+<div id="supply-root" data-page="purchase-list">
+    <div class="grupo-botones"><a class="boton primario" href="/administracion/compras/nueva">Nueva orden de compra</a><a class="boton secundario" href="/administracion/inventario">Inventario y demanda</a></div>
+    <div id="purchases-feedback" class="feedback oculto" role="status" tabindex="-1"></div>
+    <form id="purchase-filters" class="panel supply-grid">
+        <label>Número<input name="Search" maxlength="50" /></label>
+        <label>Estado<select name="Status"><option value="">Todos</option><option>Borrador</option><option>Aprobada</option><option>Parcialmente recibida</option><option>Recibida</option><option>Cancelada</option></select></label>
+        <div class="grupo-botones"><button class="boton primario" type="submit">Buscar</button><button class="boton secundario" id="purchases-clear" type="button">Limpiar</button></div>
+    </form>
+    <section class="panel" id="purchases-results" aria-live="polite"><p>Consultando compras…</p></section>
+</div>

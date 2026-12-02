@@ -1,5 +1,7 @@
 # Abrir y ejecutar desde Visual Studio
 
+La versión GOL-019 a GOL-024 añade **Editar proveedor**, **Inventario y demanda** y **Órdenes de compra**. Sigue [GOL-019-020-021-022-023-024.md](GOL-019-020-021-022-023-024.md) para revisar la actualización de la base y sus 18 escenarios. La configuración de inicio descrita aquí se conserva.
+
 La actualización IAR-005 / ABI incluye **Ventas y análisis** en el menú administrador y mejoras de **Recomendados** para clientes. Después de iniciar los dos proyectos, consulta [IAR-005_ABI-001-006.md](IAR-005_ABI-001-006.md). El arranque de desarrollo aplica la migración nueva cuando la inicialización automática está habilitada. El proveedor externo de IA requiere configurar tu servicio; el modo local sigue disponible por defecto.
 
 Esta versión se configura con las ventanas de Visual Studio. No necesitas PowerShell, CMD ni ejecutar archivos `.ps1`.

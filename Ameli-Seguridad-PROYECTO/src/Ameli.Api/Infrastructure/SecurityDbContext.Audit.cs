@@ -6,11 +6,13 @@ public sealed partial class SecurityDbContext
     public const string AuditLock="ameli:audit-chain";
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
+        RecordInventoryMutations();
         if(ChangeTracker.Entries<SecurityEvent>().Any(e=>e.State!=EntityState.Unchanged)) throw new InvalidOperationException("Usa SaveChangesAsync para las operaciones auditadas.");
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess,CancellationToken ct=default)
     {
+        RecordInventoryMutations();
         var entries=ChangeTracker.Entries<SecurityEvent>().ToArray();
         if(entries.Any(e=>e.State is EntityState.Modified or EntityState.Deleted)) throw new InvalidOperationException("La auditoría no se puede editar ni eliminar desde la aplicación.");
         var added=entries.Where(e=>e.State==EntityState.Added).Select(e=>e.Entity).ToArray();

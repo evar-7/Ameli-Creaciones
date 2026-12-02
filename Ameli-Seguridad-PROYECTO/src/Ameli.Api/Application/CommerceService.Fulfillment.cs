@@ -145,7 +145,7 @@ public sealed partial class CommerceService
 
     public async Task<OrderView> DispatchAsync(Actor actor, Guid id, DispatchRequest request, RequestOrigin origin, CancellationToken ct)
     {
-        await using var tx = await transactions.BeginAsync(["ameli:orders", SqlSecurityTransaction.User(actor.UserId)], ct);
+        await using var tx = await transactions.BeginAsync(["ameli:catalogs", "ameli:orders", SqlSecurityTransaction.User(actor.UserId)], ct);
         var user = await Staff(actor, ct); var order = await GetOrder(id, ct);
         var carrier = request.Carrier?.Trim() ?? ""; var tracking = request.TrackingNumber?.Trim() ?? "";
         var normalized = tracking.ToUpperInvariant();
@@ -166,6 +166,15 @@ public sealed partial class CommerceService
         await RequirePaid(order, ct);
         order.Carrier = carrier; order.TrackingNumber = tracking; order.NormalizedTrackingNumber = normalized;
         order.DispatchedAtUtc = clock.GetUtcNow(); ChangeStatus(order, OrderStatuses.Shipped, user);
+        foreach (var group in items.GroupBy(i => i.ProductId))
+        {
+            var product = await db.BaseProducts.SingleAsync(p => p.Id == group.Key, ct);
+            product.LastInventoryMovementAtUtc = clock.GetUtcNow();
+            db.InventoryMovements.Add(new InventoryMovement { ProductId = product.Id, Sku = product.Sku, ProductName = product.Name,
+                Type = "Despacho", Quantity = group.Sum(i => i.ReservedQuantity), BalanceBefore = product.StockQuantity, BalanceAfter = product.StockQuantity,
+                Reason = "Despacho de unidades reservadas", Observation = $"Pedido {order.Number}. El saldo disponible ya se descontó al confirmar la venta.",
+                OccurredAtUtc = clock.GetUtcNow(), ResponsibleUserId = user.Id, ResponsibleName = user.Name, ResponsibleRole = user.RoleName });
+        }
         var email = await db.Users.Where(x => x.Id == order.OwnerUserId).Select(x => x.Email).SingleAsync(ct);
         QueueOrderEmail(email, $"Tu pedido {order.Number} está En camino", $"Transportista: {carrier}\nGuía: {tracking}\nDespacho: {order.DispatchedAtUtc:O}\nConsulta Mis pedidos para ver el seguimiento.");
         Audit(actor, user, "order_dispatch", id, origin);

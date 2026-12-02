@@ -96,12 +96,13 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
     } else {
-      renderTable(["Proveedor", "Contacto", "Correo", "Teléfono", "Estado"], tbody => {
+      renderTable(["Proveedor", "Contacto", "Correo", "Teléfono", "Estado", "Acciones"], tbody => {
         for (const item of data.items) {
           const row = el("tr");
           row.append(el("td", item.name), el("td", item.contactName || "Sin contacto"), el("td", item.email), el("td", item.phone));
           const state = el("span", item.isActive ? "Activo" : "Inactivo", "estado " + (item.isActive ? "exito" : "peligro"));
-          const stateCell = el("td"); stateCell.append(state); row.append(stateCell); tbody.append(row);
+          const stateCell = el("td"); stateCell.append(state); row.append(stateCell);
+          const actions = el("td"), edit = el("a", "Editar proveedor", "boton secundario"); edit.href = `/administracion/catalogos/proveedores/${item.id}/editar`; actions.append(edit); row.append(actions); tbody.append(row);
         }
       });
     }
@@ -133,7 +134,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const body = kind === "categories"
       ? { name: raw.Name || "", description: raw.Description || "", isActive: raw.IsActive !== "false" }
       : kind === "suppliers"
-        ? { name: raw.Name || "", contactName: raw.ContactName || "", email: raw.Email || "", phone: raw.Phone || "", notes: raw.Notes || "", isActive: raw.IsActive !== "false" }
+        ? { name: raw.Name || "", contactName: raw.ContactName || "", email: raw.Email || "", phone: raw.Phone || "", address: raw.Address || "", notes: raw.Notes || "", isActive: raw.IsActive !== "false" }
         : { name: raw.Name || "", description: raw.Description || "", categoryId: raw.CategoryId || null, supplierId: raw.SupplierId || null, species: raw.Species || "", material: raw.Material || "", icon: raw.Icon || "", unitPrice: Number(raw.UnitPrice || 0), stockQuantity: Number(raw.StockQuantity || 0), isActive: raw.IsActive !== "false" };
     const button = editor.querySelector('button[type="submit"]'); button.disabled = true;
     try {

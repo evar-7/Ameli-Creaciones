@@ -1,0 +1,26 @@
+@page "/administracion/compras/nueva"
+@attribute [Authorize(Roles = Roles.Administrator)]
+<PageTitle>Nueva orden de compra | Ameli</PageTitle>
+<PageHeading Eyebrow="Administración · Compras" Title="Nueva orden de compra" Description="Guarda un borrador con productos activos. Las existencias se conservan al crear la orden." />
+<p><a href="/administracion/compras">← Volver a compras</a></p>
+<div id="supply-root" data-page="purchase-create">
+    <section class="panel">
+        <form id="purchase-editor" class="formulario-apilado" novalidate>
+            <AntiforgeryToken /><div id="purchase-feedback" class="feedback oculto" role="alert" tabindex="-1"></div>
+            <fieldset id="purchase-fields" class="supply-fieldset" disabled>
+                <div class="supply-grid">
+                    <label>Proveedor activo<select name="SupplierId" required><option value="">Seleccionar proveedor</option></select><small class="field-error" data-error="SupplierId"></small></label>
+                    <label>Fecha esperada<input name="ExpectedDate" type="date" required /><small class="field-error" data-error="ExpectedDate"></small></label>
+                </div>
+                <div id="purchase-supplier-contact" class="supply-note"></div>
+                <div id="purchase-forecast-source"></div>
+                <div id="purchase-lines"></div><small class="field-error" data-error="Lines"></small>
+                <button id="purchase-add-line" type="button" class="boton secundario">Agregar producto</button>
+                <strong id="purchase-total">Total: ₡0</strong>
+                <label id="purchase-review-label" class="supply-check oculto"><input name="ReviewAcknowledged" type="checkbox" /> Revisé la predicción, su exactitud y la cantidad de reposición.</label><small class="field-error" data-error="ReviewAcknowledged"></small>
+            </fieldset>
+            <button id="purchase-save" type="submit" class="boton primario" disabled>Guardar borrador</button>
+        </form>
+    </section>
+    <section id="purchase-created" class="panel oculto" aria-live="polite"></section>
+</div>

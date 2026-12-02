@@ -11,7 +11,7 @@
             <label>SKU<input name="Sku" maxlength="40" required /><small class="field-error" data-error="Sku"></small></label>
             <label>Materiales<input name="Material" maxlength="80" /><small class="field-error" data-error="Material"></small></label>
             <label>Precio (CRC)<input name="UnitPrice" type="number" min="0" step="0.01" required /><small class="field-error" data-error="UnitPrice"></small></label>
-            <label>Stock total del producto<input name="StockQuantity" type="number" min="0" step="1" required /><small class="field-error" data-error="StockQuantity"></small></label>
+            <label>Stock disponible<input name="StockQuantity" type="number" min="0" step="1" required readonly /><small>Registra entradas y salidas en <a href="/administracion/inventario">Inventario</a>.</small><small class="field-error" data-error="StockQuantity"></small></label>
             <label>Colores (separados por comas)<input name="Colors" maxlength="500" /><small class="field-error" data-error="Colors"></small></label>
             <label>Tipo de prenda<input name="GarmentType" maxlength="40" placeholder="Ej.: Suéter" /></label>
             <label>Estilo<input name="Style" maxlength="40" placeholder="Ej.: Clásico" /><small class="field-error" data-error="Style"></small></label>
