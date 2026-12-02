@@ -14,6 +14,9 @@ public sealed partial class SecurityDbContext
 
     public DbSet<OrderStatusHistory> OrderHistory => Set<OrderStatusHistory>();
     public DbSet<PaymentAttempt> PaymentAttempts => Set<PaymentAttempt>();
+    public DbSet<LoyaltyPointLot> LoyaltyPointLots => Set<LoyaltyPointLot>();
+    public DbSet<LoyaltyRedemption> LoyaltyRedemptions => Set<LoyaltyRedemption>();
+    public DbSet<LoyaltyRedemptionAllocation> LoyaltyRedemptionAllocations => Set<LoyaltyRedemptionAllocation>();
 
     private static void ConfigureAssistant(ModelBuilder b)
     {
@@ -63,6 +66,7 @@ public sealed partial class SecurityDbContext
             e.Property(x => x.Subtotal).HasPrecision(18, 2);
             e.Property(x => x.Discount).HasPrecision(18, 2);
             e.Property(x => x.Tax).HasPrecision(18, 2);
+            e.Property(x => x.RedeemedAmount).HasPrecision(18, 2);
             e.Property(x => x.PaymentMode).HasMaxLength(30);
             e.Property(x => x.PaymentReference).HasMaxLength(100);
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
@@ -86,6 +90,27 @@ public sealed partial class SecurityDbContext
             e.Property(x => x.Reference).HasMaxLength(100);
             e.HasIndex(x => new { x.OwnerUserId, x.RequestId }).IsUnique();
             e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LoyaltyPointLot>(e =>
+        {
+            e.ToTable("loyalty_point_lots"); e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.OwnerUserId, x.ExpiresAtUtc });
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerOrder>().WithMany().HasForeignKey(x => x.SourceOrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LoyaltyRedemption>(e =>
+        {
+            e.ToTable("loyalty_redemptions"); e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasIndex(x => x.OrderId).IsUnique();
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.OwnerUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<CustomerOrder>().WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LoyaltyRedemptionAllocation>(e =>
+        {
+            e.ToTable("loyalty_redemption_allocations"); e.HasKey(x => new { x.RedemptionId, x.LotId });
+            e.HasOne<LoyaltyRedemption>().WithMany().HasForeignKey(x => x.RedemptionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LoyaltyPointLot>().WithMany().HasForeignKey(x => x.LotId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<CustomerOrderItem>(e =>
         {

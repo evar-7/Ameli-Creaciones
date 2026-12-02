@@ -8,6 +8,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (orders) void initOrders(orders);
   const presentation = document.getElementById("product-presentation");
   if (presentation) void initPresentation(presentation);
+  const loyalty = document.getElementById("loyalty-dashboard");
+  if (loyalty) void initLoyalty(loyalty);
 
   async function initCart(container) {
     const form = document.getElementById("shop-checkout");
@@ -15,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const card = document.getElementById("checkout-card");
     const feedback = document.getElementById("checkout-result");
     const button = document.getElementById("checkout-button");
+    const loyaltySummary = document.getElementById("checkout-loyalty-summary");
+    const redeem = form.elements.namedItem("RedeemPoints");
     let command = null, current = null, pending = false;
 
     const reload = async () => {
@@ -66,6 +70,12 @@ document.addEventListener("DOMContentLoaded", () => {
     };
     try {
       await reload();
+      try {
+        const loyalty = await request("/account/shop/loyalty");
+        loyaltySummary.textContent = `Saldo: ${loyalty.availablePoints} puntos (${money(loyalty.availableAmount)})`;
+      } catch {
+        loyaltySummary.textContent = "No se pudo cargar el saldo de puntos.";
+      }
       const addresses = await request("/account/profile/addresses");
       for (const address of addresses) {
         const option = el("option", `${address.province}, ${address.canton}, ${address.district}: ${address.exactAddress}`);
@@ -86,7 +96,8 @@ document.addEventListener("DOMContentLoaded", () => {
         cardNumber: form.elements.namedItem("CardNumber").value,
         expirationDate: form.elements.namedItem("ExpirationDate").value,
         cardholderName: form.elements.namedItem("CardholderName").value,
-        cvc: form.elements.namedItem("Cvc").value
+        cvc: form.elements.namedItem("Cvc").value,
+        redeemPoints: redeem.checked
       };
       pending = true; button.disabled = true; select.disabled = true; card.disabled = true; feedback.textContent = "Confirmando pedido…";
       try {
@@ -119,6 +130,8 @@ document.addEventListener("DOMContentLoaded", () => {
       el("p", `Dirección registrada: ${order.deliverySnapshot}`),
       el("p", `Subtotal: ${money(order.subtotal)} · Descuentos: ${money(order.discount)} · Impuestos: ${money(order.tax)}`),
       el("p", `Total: ${money(order.total)}`));
+    if (order.redeemedPoints > 0) card.append(el("p", `Canje aplicado: ${order.redeemedPoints} puntos (${money(order.redeemedAmount)})`));
+    if (order.earnedPoints > 0) card.append(el("p", `Puntos acumulados: ${order.earnedPoints} · vencen ${date(order.pointsExpireAtUtc)}`));
     if (order.paymentMode === "Demo") card.append(el("p", "Pago de prueba aprobado."));
     const history = el("ol", null, "order-history");
     for (const step of order.history || []) {
@@ -173,5 +186,58 @@ document.addEventListener("DOMContentLoaded", () => {
       catch (error) { handleIdentityError(form, errorBox, error); }
       finally { save.disabled = false; }
     });
+  }
+
+  async function initLoyalty(container) {
+    const prefsResult = document.getElementById("notification-preferences-result");
+    const promo = document.getElementById("promo-email-enabled");
+    const save = document.getElementById("save-notification-preferences");
+    const render = loyalty => {
+      container.replaceChildren();
+      const card = el("article", null, "panel tarjeta-puntos");
+      const left = el("div");
+      left.append(el("h2", "Programa de puntos"), el("p", loyalty.nextExpirationAtUtc
+        ? `Próximo vencimiento: ${date(loyalty.nextExpirationAtUtc)}`
+        : "No tienes puntos próximos a vencer."));
+      const right = el("div", null, "saldo-puntos");
+      right.append(el("span", "Saldo disponible"), el("strong", String(loyalty.availablePoints)), el("small", money(loyalty.availableAmount)));
+      card.append(left, right);
+      container.append(card);
+      const movements = el("article", null, "panel");
+      movements.append(el("h2", "Movimientos"));
+      if (!loyalty.movements.length) movements.append(el("p", "Aún no tienes movimientos de fidelización."));
+      else {
+        const list = el("ul");
+        for (const move of loyalty.movements) {
+          const amount = move.amount >= 0 ? money(move.amount) : `-${money(Math.abs(move.amount))}`;
+          const points = move.points >= 0 ? `+${move.points}` : String(move.points);
+          const text = `${date(move.occurredAtUtc)} · ${move.type} · ${points} puntos (${amount})${move.orderNumber ? " · Pedido " + move.orderNumber : ""}`;
+          list.append(el("li", text));
+        }
+        movements.append(list);
+      }
+      container.append(movements);
+    };
+    try {
+      const loyalty = await request("/account/shop/loyalty");
+      render(loyalty);
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        prefsResult.textContent = "Guardando preferencias…";
+        try {
+          const updated = await request("/account/profile/notification-preferences", "PUT", { promoEmailEnabled: promo.checked });
+          prefsResult.textContent = updated.promoEmailEnabled
+            ? "Promociones por correo activadas."
+            : "Promociones por correo desactivadas.";
+        } catch (error) {
+          prefsResult.textContent = error.message;
+        } finally {
+          save.disabled = false;
+        }
+      });
+    } catch (error) {
+      container.replaceChildren(el("p", error.message, "feedback error"));
+      save.disabled = true;
+    }
   }
 });

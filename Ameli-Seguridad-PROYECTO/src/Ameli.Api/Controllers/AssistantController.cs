@@ -38,6 +38,8 @@ public sealed class AssistantController(AssistantService assistant, ProductInfor
     public Task<OrderView> Checkout(CheckoutRequest request, CancellationToken ct) => commerce.CheckoutAsync(Actor, request, HttpOrigin.Create(HttpContext), ct);
     [HttpGet("orders"), Authorize(Roles = Roles.Client)]
     public Task<List<OrderView>> Orders(CancellationToken ct) => commerce.OrdersAsync(Actor, false, ct);
+    [HttpGet("loyalty"), Authorize(Roles = Roles.Client)]
+    public Task<LoyaltySummaryView> Loyalty(CancellationToken ct) => commerce.LoyaltyAsync(Actor, ct);
     [HttpPost("orders/{id:guid}/rating"), Authorize(Roles = Roles.Client)]
     public Task<PurchaseRatingView> Rate(Guid id, PurchaseRatingRequest request, CancellationToken ct) => commerce.RateAsync(Actor, id, request, HttpOrigin.Create(HttpContext), ct);
     [HttpGet("orders/{number}"), Authorize(Roles = Roles.Client)]

@@ -37,6 +37,7 @@ public static class AssistantEndpoints
             request.Channel = SalesChannels.Web;
             return api.SendAsync<OrderView>(HttpMethod.Post, "assistant/checkout", request, ct);
         });
+        clients.MapGet("/loyalty", (SecurityApiClient api, CancellationToken ct) => api.SendAsync<LoyaltySummaryView>(HttpMethod.Get, "assistant/loyalty", ct: ct));
         clients.MapGet("/orders", (SecurityApiClient api, CancellationToken ct) => api.SendAsync<List<OrderView>>(HttpMethod.Get, "assistant/orders", ct: ct));
         clients.MapPost("/orders/{id:guid}/rating", (Guid id, PurchaseRatingRequest request, SecurityApiClient api, CancellationToken ct) => api.SendAsync<PurchaseRatingView>(HttpMethod.Post, $"assistant/orders/{id}/rating", request, ct));
         var staff = app.MapGroup("/account/shop/staff").RequireAuthorization(p => p.RequireRole(Roles.Administrator, Roles.Logistics));

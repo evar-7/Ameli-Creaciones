@@ -15,5 +15,6 @@
         <label>Nombre del titular<input name="CardholderName" autocomplete="cc-name" maxlength="100" required /><small class="field-error" data-checkout-error="CardholderName"></small></label>
         <label>CVC<input name="Cvc" type="password" inputmode="numeric" autocomplete="cc-csc" minlength="3" maxlength="3" required /><small class="field-error" data-checkout-error="Cvc"></small></label>
     </fieldset>
+    <label class="puntos-check"><span><strong>Usar puntos disponibles</strong><small id="checkout-loyalty-summary">Cargando saldo...</small></span><input type="checkbox" name="RedeemPoints" /></label>
     <button type="submit" class="boton primario" id="checkout-button">Confirmar pedido</button><p id="checkout-result" role="status"></p>
 </form></section>

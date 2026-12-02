@@ -42,6 +42,41 @@ public sealed partial class CommerceService
             throw new SecurityFault("payment_required", "El pago debe estar autorizado y registrado antes de iniciar la preparación.", 409);
     }
 
+    private async Task AwardPointsIfNeeded(CustomerOrder order, CancellationToken ct)
+    {
+        if (order.EarnedPoints > 0) return;
+        var points = (int)Math.Floor(order.Total / ColonesPerPoint);
+        if (points <= 0) return;
+        var deliveredAt = order.DeliveredAtUtc ?? clock.GetUtcNow();
+        var expiresAt = deliveredAt.AddMonths(12);
+        db.LoyaltyPointLots.Add(new LoyaltyPointLot
+        {
+            OwnerUserId = order.OwnerUserId,
+            SourceOrderId = order.Id,
+            GrantedPoints = points,
+            RemainingPoints = points,
+            GrantedAtUtc = clock.GetUtcNow(),
+            ExpiresAtUtc = expiresAt
+        });
+        order.EarnedPoints = points;
+        order.PointsAwardedAtUtc = clock.GetUtcNow();
+        order.PointsExpireAtUtc = expiresAt;
+    }
+
+    private async Task RefundPointsIfNeeded(CustomerOrder order, CancellationToken ct)
+    {
+        var redemption = await db.LoyaltyRedemptions.SingleOrDefaultAsync(x => x.OrderId == order.Id, ct);
+        if (redemption is null || redemption.RefundedAtUtc is not null || redemption.Points <= 0) return;
+        var allocations = await db.LoyaltyRedemptionAllocations.Where(x => x.RedemptionId == redemption.Id)
+            .OrderBy(x => x.LotId).ToListAsync(ct);
+        foreach (var allocation in allocations)
+        {
+            var lot = await db.LoyaltyPointLots.SingleAsync(x => x.Id == allocation.LotId, ct);
+            lot.RemainingPoints += allocation.Points;
+        }
+        redemption.RefundedAtUtc = clock.GetUtcNow();
+    }
+
     private static Dictionary<Guid, int> Quantities(OrderLineQuantity[]? input, List<CustomerOrderItem> items)
     {
         var values = input ?? [];
@@ -204,6 +239,7 @@ public sealed partial class CommerceService
         order.DeliveredAtUtc = request.DeliveredAtUtc!.Value.ToUniversalTime(); order.DeliveryRecordedAtUtc = clock.GetUtcNow();
         order.DeliveryUserId = user.Id; order.DeliveryUserName = user.Name; order.ReceiptReference = request.ReceiptReference.Trim();
         order.CarrierConfirmation = request.CarrierConfirmation.Trim(); order.PointsEnabled = true; order.RatingEnabled = true;
+        await AwardPointsIfNeeded(order, ct);
         ChangeStatus(order, OrderStatuses.Delivered, user); Audit(actor, user, "order_delivery", id, origin);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return await View(order, ct);
     }
@@ -244,6 +280,7 @@ public sealed partial class CommerceService
             product.StockQuantity += group.Sum(x => x.ReservedQuantity); product.Revision = Guid.NewGuid(); product.UpdatedAtUtc = clock.GetUtcNow();
             foreach (var item in group) { item.ReservedQuantity = 0; item.PackedQuantity = 0; }
         }
+        await RefundPointsIfNeeded(order, ct);
         ChangeStatus(order, OrderStatuses.Cancelled, user); Audit(actor, user, "order_cancel", id, origin);
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return await View(order, ct);
     }

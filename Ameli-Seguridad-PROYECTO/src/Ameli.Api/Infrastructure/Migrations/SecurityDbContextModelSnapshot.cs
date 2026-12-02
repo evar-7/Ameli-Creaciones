@@ -128,6 +128,12 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("nvarchar(8)")
                         .HasColumnName("phone");
 
+                    b.Property<bool>("PromoEmailEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true)
+                        .HasColumnName("promo_email_enabled");
+
                     b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier")
@@ -565,6 +571,10 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("dispatched_at_utc");
 
+                    b.Property<int>("EarnedPoints")
+                        .HasColumnType("int")
+                        .HasColumnName("earned_points");
+
                     b.Property<string>("NormalizedTrackingNumber")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)")
@@ -599,9 +609,17 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasColumnType("nvarchar(40)")
                         .HasColumnName("payment_status");
 
+                    b.Property<DateTimeOffset?>("PointsAwardedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("points_awarded_at_utc");
+
                     b.Property<bool>("PointsEnabled")
                         .HasColumnType("bit")
                         .HasColumnName("points_enabled");
+
+                    b.Property<DateTimeOffset?>("PointsExpireAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("points_expire_at_utc");
 
                     b.Property<DateTimeOffset?>("PreparationStartedAtUtc")
                         .HasColumnType("datetimeoffset")
@@ -626,6 +644,14 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)")
                         .HasColumnName("receipt_reference");
+
+                    b.Property<decimal>("RedeemedAmount")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("redeemed_amount");
+
+                    b.Property<int>("RedeemedPoints")
+                        .HasColumnType("int")
+                        .HasColumnName("redeemed_points");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -1051,6 +1077,109 @@ namespace Ameli.Api.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("inventory_purchase_drafts", (string)null);
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.LoyaltyPointLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<DateTimeOffset>("GrantedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("granted_at_utc");
+
+                    b.Property<int>("GrantedPoints")
+                        .HasColumnType("int")
+                        .HasColumnName("granted_points");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<int>("RemainingPoints")
+                        .HasColumnType("int")
+                        .HasColumnName("remaining_points");
+
+                    b.Property<Guid>("SourceOrderId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("source_order_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceOrderId");
+
+                    b.HasIndex("OwnerUserId", "ExpiresAtUtc");
+
+                    b.ToTable("loyalty_point_lots", (string)null);
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.LoyaltyRedemption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("order_id");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("owner_user_id");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int")
+                        .HasColumnName("points");
+
+                    b.Property<DateTimeOffset?>("RefundedAtUtc")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("refunded_at_utc");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("loyalty_redemptions", (string)null);
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.LoyaltyRedemptionAllocation", b =>
+                {
+                    b.Property<Guid>("RedemptionId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("redemption_id");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("lot_id");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int")
+                        .HasColumnName("points");
+
+                    b.HasKey("RedemptionId", "LotId");
+
+                    b.HasIndex("LotId");
+
+                    b.ToTable("loyalty_redemption_allocations", (string)null);
                 });
 
             modelBuilder.Entity("Ameli.Api.Domain.OrderIncident", b =>
@@ -2340,6 +2469,51 @@ namespace Ameli.Api.Infrastructure.Migrations
                     b.HasOne("Ameli.Api.Domain.BaseProduct", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.LoyaltyPointLot", b =>
+                {
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ameli.Api.Domain.CustomerOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SourceOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.LoyaltyRedemption", b =>
+                {
+                    b.HasOne("Ameli.Api.Domain.CustomerOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ameli.Api.Domain.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Ameli.Api.Domain.LoyaltyRedemptionAllocation", b =>
+                {
+                    b.HasOne("Ameli.Api.Domain.LoyaltyPointLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Ameli.Api.Domain.LoyaltyRedemption", null)
+                        .WithMany()
+                        .HasForeignKey("RedemptionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

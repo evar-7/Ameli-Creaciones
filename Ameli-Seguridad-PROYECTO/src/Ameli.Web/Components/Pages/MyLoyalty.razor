@@ -1,0 +1,13 @@
+@page "/mi-fidelizacion"
+@attribute [Authorize(Roles = Roles.Client)]
+<PageTitle>Mi fidelización | Ameli</PageTitle>
+<PageHeading Eyebrow="Mi cuenta" Title="Mi fidelización" Description="Consulta tu saldo de puntos, vencimientos y movimientos." />
+<form class="oculto"><AntiforgeryToken /></form>
+<section id="loyalty-dashboard" class="shop-list"><p>Cargando fidelización…</p></section>
+<section class="panel formulario-apilado" id="notification-preferences">
+    <h2>Preferencias de promociones</h2>
+    <p>Las notificaciones transaccionales (estado del pedido, incidencias y seguridad) siempre permanecen activas.</p>
+    <label class="identity-check"><input type="checkbox" id="promo-email-enabled" /> Recibir promociones por correo electrónico</label>
+    <button type="button" class="boton primario" id="save-notification-preferences">Guardar preferencias</button>
+    <p id="notification-preferences-result" role="status"></p>
+</section>
